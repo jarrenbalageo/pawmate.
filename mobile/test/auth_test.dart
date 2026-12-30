@@ -66,6 +66,18 @@ const _userJson = {
   'email': 'owner@example.com',
   'email_verified': true,
   'pending_consents': <Object>[],
+  'health_records_consent': {
+    'type': 'health_records',
+    'version': 'draft-1',
+    'granted': false,
+  },
+  'profile': {
+    'display_name': 'Sam',
+    'city_or_service_area': 'Cebu City',
+    'location_precision': 'city',
+    'identity_status': 'not_submitted',
+    'photo_url': null,
+  },
 };
 
 Map<String, Object> _error(String code, [Map<String, String>? fields]) => {

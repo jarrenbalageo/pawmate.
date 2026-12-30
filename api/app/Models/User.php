@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -32,6 +33,24 @@ class User extends Authenticatable
     public function consents(): HasMany
     {
         return $this->hasMany(Consent::class);
+    }
+
+    public function ownerProfile(): HasOne
+    {
+        return $this->hasOne(OwnerProfile::class);
+    }
+
+    public function pets(): HasMany
+    {
+        return $this->hasMany(Pet::class, 'owner_id');
+    }
+
+    public function hasConsent(string $type): bool
+    {
+        $versions = config('pawmate.policies.required') + config('pawmate.policies.optional');
+
+        return $this->consents()->whereNull('withdrawn_at')
+            ->where(['type' => $type, 'policy_version' => $versions[$type]])->exists();
     }
 
     public function isActive(): bool

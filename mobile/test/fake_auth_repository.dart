@@ -4,6 +4,7 @@ import 'package:pawmate/core/errors/failure.dart';
 import 'package:pawmate/core/errors/result.dart';
 import 'package:pawmate/features/authentication/domain/entities/auth_user.dart';
 import 'package:pawmate/features/authentication/domain/repositories/auth_repository.dart';
+import 'package:pawmate/features/owner_profile/domain/owner_profile.dart';
 
 const testConsents = [
   PendingConsent(type: 'terms', version: 'draft-1'),
@@ -12,10 +13,14 @@ const testConsents = [
   PendingConsent(type: 'animal_welfare', version: 'draft-1'),
 ];
 
+const testProfile = OwnerProfile(displayName: 'Sam', city: 'Cebu City');
+
 const testUser = AuthUser(
   id: '1',
   email: 'owner@example.com',
   emailVerified: true,
+  profile: testProfile,
+  healthConsent: PendingConsent(type: 'health_records', version: 'draft-1'),
 );
 
 class FakeAuthRepository implements AuthRepository {
@@ -52,8 +57,11 @@ class FakeAuthRepository implements AuthRepository {
       email: email,
       emailVerified: false,
       pendingConsents: testConsents,
+      profile: null,
     ),
   );
+
+  Future<Result<AuthUser>> update(AuthUser next) => _set(next);
 
   @override
   Future<Result<AuthUser>> login({
@@ -88,5 +96,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<Result<AuthUser>> acceptConsents(List<PendingConsent> consents) =>
-      _set(user!.copyWith(pendingConsents: []));
+      _set(
+        consents.any((c) => c.type == 'health_records')
+            ? user!.copyWith(healthConsentGranted: true)
+            : user!.copyWith(pendingConsents: []),
+      );
 }

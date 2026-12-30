@@ -8,23 +8,16 @@ abstract final class AppBrand {
 enum AppEnvironment { development, staging, production }
 
 class AppConfig {
-  const AppConfig({
-    required this.environment,
-    required this.apiBaseUrl,
-    this.allowShellPreview = false,
-  });
+  const AppConfig({required this.environment, required this.apiBaseUrl});
 
   /// Values come from `--dart-define=APP_ENV=... --dart-define=API_BASE_URL=...`.
   factory AppConfig.fromEnvironment() {
     const env = String.fromEnvironment('APP_ENV', defaultValue: 'development');
-    final environment = AppEnvironment.values.byName(env);
     return AppConfig(
-      environment: environment,
+      environment: AppEnvironment.values.byName(env),
       apiBaseUrl: const bool.hasEnvironment('API_BASE_URL')
           ? const String.fromEnvironment('API_BASE_URL')
           : _localApi,
-      allowShellPreview:
-          kDebugMode && environment == AppEnvironment.development,
     );
   }
 
@@ -38,7 +31,4 @@ class AppConfig {
 
   final AppEnvironment environment;
   final String apiBaseUrl;
-
-  /// Opens the unbuilt main tabs without a session, for development only.
-  final bool allowShellPreview;
 }

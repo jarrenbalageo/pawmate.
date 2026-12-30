@@ -7,9 +7,8 @@ import 'presentation/bloc/session_cubit.dart';
 
 void registerAuthDependencies(GetIt di) {
   di
-    ..registerLazySingleton<AuthRepository>(
-      () => ApiAuthRepository(api: di(), tokens: di()),
-    )
+    ..registerLazySingleton(() => ApiAuthRepository(api: di(), tokens: di()))
+    ..registerLazySingleton<AuthRepository>(() => di<ApiAuthRepository>())
     ..registerLazySingleton(
       () => SessionCubit(di()),
       dispose: (cubit) => cubit.close(),

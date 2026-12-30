@@ -7,6 +7,16 @@ return [
         'resend_seconds' => 60,
     ],
 
+    'pets' => [
+        'max_per_owner' => 10,
+        'max_photos' => 6,
+    ],
+
+    'photos' => [
+        'disk' => env('PHOTO_DISK', 'local'),
+        'max_kb' => 5120,
+    ],
+
     // Bumping a version makes every user accept that policy again.
     'policies' => [
         'required' => [

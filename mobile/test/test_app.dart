@@ -1,0 +1,259 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pawmate/app/app.dart';
+import 'package:pawmate/app/di.dart';
+import 'package:pawmate/core/config/app_config.dart';
+import 'package:pawmate/core/errors/failure.dart';
+import 'package:pawmate/core/errors/result.dart';
+import 'package:pawmate/core/media/photo_picker.dart';
+import 'package:pawmate/features/authentication/domain/repositories/auth_repository.dart';
+import 'package:pawmate/features/owner_profile/domain/owner_profile.dart';
+import 'package:pawmate/features/pets/domain/pet.dart';
+import 'package:pawmate/features/pets/domain/pet_catalog.dart';
+import 'package:pawmate/features/pets/domain/pet_repository.dart';
+
+import 'fake_auth_repository.dart';
+
+class FakePicker implements PhotoPicker {
+  @override
+  Future<Result<Uint8List?>> pick() async => Ok(Uint8List(4));
+}
+
+class FakeProfileRepository implements OwnerProfileRepository {
+  FakeProfileRepository(this.auth);
+  final FakeAuthRepository auth;
+
+  @override
+  Future<Result<void>> save(OwnerProfile profile) =>
+      auth.update(auth.user!.copyWith(profile: profile));
+
+  @override
+  Future<Result<void>> setPhoto(Uint8List bytes) =>
+      save(auth.user!.profile!.copyWith(photoUrl: '/me/photo'));
+
+  @override
+  Future<Result<void>> removePhoto() =>
+      save(auth.user!.profile!.copyWith(photoUrl: null));
+}
+
+const testCatalog = PetCatalog(
+  species: [
+    (id: 1, name: 'Dog', breeds: [(id: 10, name: 'Aspin')]),
+    (id: 2, name: 'Cat', breeds: [(id: 20, name: 'Puspin')]),
+  ],
+  options: {
+    'sex': ['male', 'female', 'unknown'],
+    'age_confidence': ['exact', 'estimated', 'unknown'],
+    'size_category': ['small', 'medium'],
+    'activity_level': ['low', 'high'],
+    'temperament_tags': ['calm', 'playful'],
+    'record_type': ['vaccination', 'other'],
+  },
+  details: {
+    PetMode.breeding: [
+      ChoiceField('reproductive_status', ['intact', 'spayed_neutered']),
+      TextFieldSpec('family_history'),
+    ],
+    PetMode.playdate: [
+      ChoiceField('availability', ['weekends'], multiple: true),
+      NumberField('meeting_radius_km'),
+    ],
+    PetMode.companion: [],
+  },
+  maxPhotos: 6,
+);
+
+const completePet = Pet(
+  id: 'p1',
+  name: 'Bantay',
+  speciesId: 1,
+  speciesName: 'Dog',
+  breedId: 10,
+  breedName: 'Aspin',
+  sex: 'male',
+  ageConfidence: 'unknown',
+  size: 'medium',
+  city: 'Cebu City',
+  temperament: ['calm'],
+  activity: 'low',
+  bio: 'Friendly.',
+  status: PetStatus.active,
+  completeness: 100,
+  photos: [
+    PetPhoto(
+      id: 'f1',
+      url: '/f1',
+      thumbnailUrl: '/f1',
+      moderationStatus: 'pending',
+    ),
+  ],
+  modes: [
+    PetModeSettings(mode: PetMode.playdate, isActive: true),
+    PetModeSettings(mode: PetMode.companion, isActive: true),
+  ],
+);
+
+class FakePetRepository implements PetRepository {
+  FakePetRepository([List<Pet> pets = const []]) {
+    for (final p in pets) {
+      this.pets[p.id] = p;
+    }
+  }
+
+  final pets = <String, Pet>{};
+  Failure? nextFailure;
+  var _seq = 0;
+
+  Future<Result<T>> _run<T>(T Function() body) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    return failure == null ? Ok(body()) : Err(failure);
+  }
+
+  Future<Result<Pet>> _put(Pet pet) => _run(() {
+    final missing = [
+      if (pet.photos.isEmpty) 'photos',
+      if (pet.speciesId == null) 'species',
+      if (pet.sex == null) 'sex',
+      if (pet.ageConfidence == null) 'age',
+      if (pet.size == null) 'size_category',
+      if (pet.modes.isEmpty) 'modes',
+    ];
+    return pets[pet.id] = pet.copyWith(
+      missingFields: missing,
+      completeness: 100 - missing.length * 15,
+    );
+  });
+
+  Future<Result<Pet>> _change(String id, Pet Function(Pet) f) =>
+      _put(f(pets[id]!));
+
+  @override
+  Future<Result<PetCatalog>> catalog() => _run(() => testCatalog);
+  @override
+  Future<Result<List<Pet>>> list() => _run(() => pets.values.toList());
+  @override
+  Future<Result<Pet>> get(String id) => _run(() => pets[id]!);
+  @override
+  Future<Result<Pet>> save(Pet pet) =>
+      _put(pet.isNew ? pet.copyWith(id: 'new${_seq++}') : pet);
+  @override
+  Future<Result<Pet>> setStatus(String id, PetStatus status) =>
+      _change(id, (p) => p.copyWith(status: status));
+  @override
+  Future<Result<void>> delete(String id) => _run(() => pets.remove(id));
+  @override
+  Future<Result<Pet>> addPhoto(String id, Uint8List bytes) => _change(
+    id,
+    (p) => p.copyWith(
+      photos: [
+        ...p.photos,
+        completePet.photos.first.copyWith(id: '${_seq++}'),
+      ],
+    ),
+  );
+  @override
+  Future<Result<Pet>> removePhoto(String id, String photoId) => _change(
+    id,
+    (p) => p.copyWith(photos: p.photos.where((f) => f.id != photoId).toList()),
+  );
+  @override
+  Future<Result<Pet>> setMode(
+    String id,
+    PetMode mode, {
+    bool? active,
+    Map<String, Object?>? details,
+  }) => _change(id, (p) {
+    final old =
+        p.modeSettings(mode) ?? PetModeSettings(mode: mode, isActive: true);
+    final next = old.copyWith(
+      isActive: active ?? old.isActive,
+      details: details ?? old.details,
+    );
+    return p.copyWith(
+      modes: [...p.modes.where((m) => m.mode != mode), next]
+        ..sort((a, b) => a.mode.index - b.mode.index),
+    );
+  });
+  @override
+  Future<Result<Pet>> removeMode(String id, PetMode mode) => _change(
+    id,
+    (p) => p.copyWith(modes: p.modes.where((m) => m.mode != mode).toList()),
+  );
+  @override
+  Future<Result<Pet>> addHealthRecord(String id, HealthRecord record) =>
+      _change(
+        id,
+        (p) => p.copyWith(
+          healthRecords: [
+            ...p.healthRecords,
+            record.copyWith(id: '${_seq++}'),
+          ],
+        ),
+      );
+  @override
+  Future<Result<Pet>> removeHealthRecord(String id, String recordId) => _change(
+    id,
+    (p) => p.copyWith(
+      healthRecords: p.healthRecords.where((r) => r.id != recordId).toList(),
+    ),
+  );
+}
+
+Future<FakeAuthRepository> pumpApp(
+  WidgetTester tester, {
+  FakeAuthRepository? repo,
+  FakePetRepository? pets,
+  Size size = const Size(390, 844),
+  Key? boundary,
+}) async {
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final auth = repo ?? FakeAuthRepository();
+  final di = configureDependencies(
+    const AppConfig(environment: AppEnvironment.development, apiBaseUrl: ''),
+    container: GetIt.asNewInstance(),
+  );
+  Future<void> swap<T extends Object>(T value) async {
+    await di.unregister<T>();
+    di.registerSingleton<T>(value);
+  }
+
+  await swap<AuthRepository>(auth);
+  await swap<OwnerProfileRepository>(FakeProfileRepository(auth));
+  await swap<PetRepository>(pets ?? FakePetRepository());
+  await swap<PhotoPicker>(FakePicker());
+  addTearDown(di.reset);
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: boundary,
+      child: App(key: UniqueKey(), di: di),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return auth;
+}
+
+Future<void> tapOn(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> enterAll(WidgetTester tester, List<String> values) async {
+  for (final (i, value) in values.indexed) {
+    await tester.enterText(find.byType(TextFormField).at(i), value);
+  }
+  await tester.pump();
+}
+
+Future<void> goBack(WidgetTester tester) async {
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+}

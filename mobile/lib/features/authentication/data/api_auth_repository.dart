@@ -126,6 +126,9 @@ class ApiAuthRepository implements AuthRepository {
     return _publish(result);
   }
 
+  /// Lets other features apply an updated `/me` payload to the session.
+  void publish(AuthUser user) => _changes.add(user);
+
   Result<AuthUser> _publish(Result<AuthUser> result) {
     if (result case Ok(:final value)) _changes.add(value);
     return result;

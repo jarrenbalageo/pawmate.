@@ -7,8 +7,8 @@ Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Autho
 - Lists are paginated: `{ "data": [...], "current_page", "last_page", "per_page", "total" }`.
 - Error: `{ "error": { "code", "message", "fields": { "field": "message" }, "request_id" } }`.
 - Every response has an `X-Request-Id` header.
-- IDs are UUIDs. Ownership always comes from the token.
-- Limits: 120 requests/min overall, 10/min per identity on auth routes, 5 code emails/hour per identity.
+- IDs are UUIDs, except species and breeds. Ownership always comes from the token.
+- Limits: 120 requests/min overall, 20 photo uploads/min, 10/min per identity on auth routes, 5 code emails/hour per identity.
 
 ## Implemented
 
@@ -26,21 +26,52 @@ Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Autho
 | POST | `/consents` | `consents: [{ type, version }]` | 200 `user` |
 | DELETE | `/consents/{type}` | | 200 `user`, optional types only |
 
-`user` is `{ id, email, email_verified, pending_consents: [{ type, version }] }`.
+`user` is `{ id, email, email_verified, pending_consents: [{ type, version }], health_records_consent: { type, version, granted }, profile }`.
+`profile` is null until set up, then `{ display_name, city_or_service_area, location_precision, identity_status, photo_url }`.
 
 - Passwords need 8–72 characters with a letter and a number.
 - Codes are 6 digits, single use, valid 15 minutes, and lock after 5 wrong tries. Resend cooldown is 60 seconds.
 - Tokens expire after 30 days.
 - Consent types: `terms`, `privacy`, `community_rules`, `animal_welfare` (required) and `health_records` (optional).
 
-Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
+Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
+
+### Owner and pets
+These require a verified email and current consents (`account:consented`). Every pet route is owner-only.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| PATCH | `/me` | `display_name`, `city_or_service_area`, `location_precision?` (`city` or `approximate`) | 200 `user` |
+| GET | `/me/photo` | | JPEG |
+| POST | `/me/photo` | multipart `photo` | 200 `user` |
+| DELETE | `/me/photo` | | 200 `user` |
+| GET | `/pet-options` | | 200 `{ species, options, modes, details, max_photos }` |
+| GET | `/pets` | | 200 all own pets, unpaginated |
+| POST | `/pets` | `name`, other pet fields optional | 201 `pet` (draft) |
+| GET | `/pets/{pet}` | | 200 `pet` |
+| PATCH | `/pets/{pet}` | any pet field, `profile_status?` (`active` or `paused`) | 200 `pet` |
+| DELETE | `/pets/{pet}` | | 204 |
+| POST | `/pets/{pet}/photos` | multipart `photo` | 201 `pet` |
+| GET | `/pets/{pet}/photos/{photo}` | `?size=thumb` optional | JPEG |
+| DELETE | `/pets/{pet}/photos/{photo}` | | 200 `pet` |
+| PUT | `/pets/{pet}/modes/{mode}` | `is_active?`, `details?` | 200 `pet` |
+| DELETE | `/pets/{pet}/modes/{mode}` | | 200 `pet` |
+| POST | `/pets/{pet}/health-records` | `record_type`, `name`, `recorded_on?`, `issuer?`, `notes?` | 201 `pet` |
+| DELETE | `/pets/{pet}/health-records/{record}` | | 200 `pet` |
+
+- Pet fields: `name`, `species_id`, `breed_id` or free-text `breed_name`, `sex`, `date_of_birth`, `age_confidence`, `size_category`, `city_or_service_area`, `temperament_tags` (up to 5), `activity_level`, `bio`. Allowed values come from `/pet-options`.
+- `pet` also includes `profile_status`, `completeness`, `missing_fields`, `photos`, `modes`, and `health_records`. See `api/app/Http/Resources/PetResource.php`.
+- A pet can be activated only when `missing_fields` is empty. An active pet that loses a required field returns to `draft`.
+- Modes are `breeding`, `playdate`, and `companion`. `details` replaces the whole set for that mode.
+- Photos: JPEG, PNG, or WebP, up to 5 MB and 200–6000 px per side. They are re-encoded as JPEG without metadata. Photo URLs are relative to the base path and need the token.
+- Limits: 10 pets per owner, 6 photos and 50 health records per pet.
+- Adding a health record needs `health_records` consent. Deleting one does not.
 
 ## Planned
 All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
 
-- **Owner and pets:** `PATCH /me`, `GET|POST /pets`, `GET|PATCH|DELETE /pets/{pet}`, `POST /pets/{pet}/photos`, `DELETE /pets/{pet}/photos/{photo}`, `PUT /pets/{pet}/modes/{mode}`, `PUT /pets/{pet}/modes/{mode}/preferences`, `GET /species`, `GET /species/{species}/breeds`
-- **Discovery:** `GET /discovery?mode=&pet_id=`, `GET /pets/{pet}/recommendations`, `POST /swipes`, `GET /matches`, `GET /matches/{match}`
+- **Discovery:** `PUT /pets/{pet}/modes/{mode}/preferences`, `GET /discovery?mode=&pet_id=`, `GET /pets/{pet}/recommendations`, `POST /swipes`, `GET /matches`, `GET /matches/{match}`
 - **Messaging:** `GET /conversations`, `GET|POST /conversations/{conversation}/messages`, `POST /conversations/{conversation}/read`, `POST|DELETE /device-tokens`
-- **Records:** `GET|POST /pets/{pet}/health-records`, `PATCH /health-records/{record}`, `POST /health-records/{record}/documents`, `POST /pets/{pet}/verification-requests`
+- **Records:** `PATCH /health-records/{record}`, `POST /health-records/{record}/documents`, `POST /pets/{pet}/verification-requests`
 - **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `POST /matches/{match}/unmatch`, `DELETE /me`, `POST /me/export`
 - **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`

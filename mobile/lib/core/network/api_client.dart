@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -44,21 +45,69 @@ class ApiClient {
     Json? body,
   }) => _send('POST', path, body, parse);
 
+  Future<Result<T>> send<T>(
+    String method,
+    String path,
+    T Function(Json data) parse, {
+    Json? body,
+  }) => _send(method, path, body, parse);
+
+  Future<Result<List<T>>> getList<T>(String path, T Function(Json) parse) =>
+      _request(
+        'GET',
+        path,
+        null,
+        (payload) => [
+          for (final item in ((payload as Json)['data'] as List).cast<Json>())
+            parse(item),
+        ],
+      );
+
+  Future<Result<T>> upload<T>(
+    String path,
+    Uint8List bytes,
+    T Function(Json data) parse,
+  ) => _send(
+    'POST',
+    path,
+    FormData.fromMap({
+      'photo': MultipartFile.fromBytes(bytes, filename: 'photo.jpg'),
+    }),
+    parse,
+  );
+
+  Future<Result<Uint8List>> getBytes(String path) => _request(
+    'GET',
+    path,
+    null,
+    (payload) => Uint8List.fromList(payload as List<int>),
+    responseType: ResponseType.bytes,
+  );
+
   Future<Result<T>> _send<T>(
     String method,
     String path,
-    Json? body,
+    Object? body,
     T Function(Json data) parse,
-  ) async {
+  ) => _request(method, path, body, (payload) {
+    final data = payload is Json ? payload['data'] : null;
+    return parse(data is Json ? data : const {});
+  });
+
+  Future<Result<T>> _request<T>(
+    String method,
+    String path,
+    Object? body,
+    T Function(Object? payload) parse, {
+    ResponseType? responseType,
+  }) async {
     try {
       final response = await _dio.request<Object?>(
         path,
         data: body,
-        options: Options(method: method),
+        options: Options(method: method, responseType: responseType),
       );
-      final payload = response.data;
-      final data = payload is Json ? payload['data'] : null;
-      return Ok(parse(data is Json ? data : const {}));
+      return Ok(parse(response.data));
     } on DioException catch (e) {
       return Err(await _mapError(e));
     } catch (e, stack) {

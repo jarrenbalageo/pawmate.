@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/errors/failure.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'session_state.dart';
@@ -31,6 +32,15 @@ class SessionCubit extends Cubit<SessionState> {
     } finally {
       _loggingOut = false;
     }
+  }
+
+  /// Returns the failure, if any.
+  Future<Failure?> grantHealthConsent() async {
+    if (state case SignedIn(user: AuthUser(healthConsent: final consent?))) {
+      final result = await _repository.acceptConsents([consent]);
+      return result.fold((f) => f, (_) => null);
+    }
+    return const ServerFailure();
   }
 
   static SessionState _stateFor(AuthUser? user) => user == null
