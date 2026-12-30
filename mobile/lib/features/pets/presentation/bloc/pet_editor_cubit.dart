@@ -210,6 +210,13 @@ class PetEditorCubit extends Cubit<PetEditorState> {
         : _repository.removeMode(state.saved.id, mode),
   );
 
+  Future<void> shareDetails(PetMode mode, bool share) => _run(
+    () => _repository.setMode(state.saved.id, mode, shareDetails: share),
+  );
+
+  Future<void> shareRecord(String recordId, bool share) =>
+      _run(() => _repository.shareHealthRecord(recordId, share));
+
   Future<bool> addRecord(HealthRecord record) =>
       _run(() => _repository.addHealthRecord(state.saved.id, record));
 

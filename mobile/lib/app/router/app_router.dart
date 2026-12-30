@@ -17,6 +17,9 @@ import '../../features/authentication/presentation/pages/forgot_password_page.da
 import '../../features/authentication/presentation/pages/reset_password_page.dart';
 import '../../features/authentication/presentation/pages/session_pages.dart';
 import '../../features/authentication/presentation/pages/verify_email_page.dart';
+import '../../features/discovery/presentation/candidate_page.dart';
+import '../../features/discovery/presentation/discover_page.dart';
+import '../../features/discovery/presentation/discovery_cubit.dart';
 import '../../features/onboarding/presentation/pages/policy_page.dart';
 import '../../features/onboarding/presentation/pages/welcome_page.dart';
 import '../../features/owner_profile/presentation/owner_profile_cubit.dart';
@@ -39,6 +42,7 @@ String? guardRoute(SessionState session, String path) {
   final inApp =
       AppTab.values.any((tab) => _within(path, tab.path)) ||
       _within(path, AppRoutes.pets) ||
+      _within(path, AppRoutes.candidates) ||
       path == AppRoutes.editProfile;
   final isPolicy = _within(path, AppRoutes.policies);
   final isGuest = _within(path, AppRoutes.welcome);
@@ -188,6 +192,13 @@ GoRouter buildRouter({
           ),
         ),
       ),
+      _route(
+        '${AppRoutes.candidates}/:id',
+        (state) => CandidatePage(state.extra! as CandidateArgs),
+        // Candidate data travels in memory, so a restored link starts over.
+        redirect: (_, state) =>
+            state.extra is CandidateArgs ? null : AppRoutes.discover,
+      ),
       _route(AppRoutes.newPet, (_) => editor()),
       _route(
         '${AppRoutes.pets}/:id',
@@ -209,6 +220,9 @@ GoRouter buildRouter({
                 GoRoute(
                   path: tab.path,
                   builder: (_, _) => switch (tab) {
+                    AppTab.discover => provide<DiscoveryCubit>(
+                      const DiscoverPage(),
+                    ),
                     AppTab.myPets => const MyPetsPage(),
                     AppTab.profile => _SignedInBuilder(
                       builder: (u) => ProfilePage(user: u),

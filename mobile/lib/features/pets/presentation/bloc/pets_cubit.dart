@@ -62,6 +62,9 @@ class PetsCubit extends Cubit<PetsState> {
   Future<void> toggleMode(String id, PetMode mode, bool active) =>
       _act(id, () => _repository.setMode(id, mode, active: active), upsert);
 
+  Future<void> shareRecord(String id, String recordId, bool share) =>
+      _act(id, () => _repository.shareHealthRecord(recordId, share), upsert);
+
   Future<void> setStatus(String id, PetStatus status) =>
       _act(id, () => _repository.setStatus(id, status), upsert);
 

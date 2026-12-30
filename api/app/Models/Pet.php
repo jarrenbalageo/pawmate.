@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['name', 'species_id', 'breed_id', 'breed_name', 'sex', 'date_of_birth', 'age_confidence', 'size_category', 'city_or_service_area', 'temperament_tags', 'activity_level', 'bio'])]
 #[Hidden(['discovery_location'])]
@@ -23,6 +24,23 @@ class Pet extends Model
     protected function casts(): array
     {
         return ['date_of_birth' => 'immutable_date', 'temperament_tags' => 'array'];
+    }
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /** Snaps to a 0.01° grid (about 1 km) so exact coordinates are never stored. */
+    public function setDiscoveryLocation(float $lat, float $lng): void
+    {
+        DB::update('UPDATE pets SET discovery_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?', [round($lng, 2), round($lat, 2), $this->id]);
+        $this->refresh();
+    }
+
+    public function ageInMonths(): ?int
+    {
+        return $this->date_of_birth ? (int) $this->date_of_birth->diffInMonths(today()) : null;
     }
 
     public function species(): BelongsTo

@@ -31,13 +31,17 @@ class ReviewStep extends StatelessWidget {
       children: [
         FormSection(
           title: 'Health records',
-          note: 'Optional. Records are private to you and marked as owner provided.',
+          note: 'Optional and private until you share them. Sharing shows the name, type, and date. Notes and issuer stay private.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final r in pet.healthRecords)
                 HealthRecordTile(
                   r,
+                  showSharing: consented || r.shared,
+                  onShare: state.busy
+                      ? null
+                      : (on) => cubit.shareRecord(r.id, on),
                   onRemove: state.busy
                       ? null
                       : () async {

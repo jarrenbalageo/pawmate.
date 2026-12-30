@@ -40,6 +40,32 @@ class PetOptions
         'handling_notes' => 'text',
     ];
 
+    /** Mode details other owners may see once sharing is on. Free text stays private. */
+    public const SHAREABLE = [
+        'breeding' => ['reproductive_status', 'pedigree_source'],
+        'playdate' => ['socialization', 'comfortable_with', 'play_style', 'availability'],
+        'companion' => ['socialization', 'comfortable_with', 'play_style', 'availability'],
+    ];
+
+    /** Mode-specific discovery filters, each drawn from COMMON or DETAILS. */
+    public const FILTERS = [
+        'breeding' => [],
+        'playdate' => ['size_category', 'activity_level', 'play_style', 'availability'],
+        'companion' => ['temperament_tags', 'socialization'],
+    ];
+
+    /** @return array<string, list<string>> */
+    public static function filterChoices(string $mode): array
+    {
+        $choices = [];
+        foreach (self::FILTERS[$mode] as $key) {
+            $spec = self::COMMON[$key] ?? self::DETAILS[$mode][$key];
+            $choices[$key] = array_values(array_diff($spec['multi'] ?? $spec, ['unknown']));
+        }
+
+        return $choices;
+    }
+
     public static function detailRules(string $mode): array
     {
         $rules = ['details' => ['sometimes', 'array:'.implode(',', array_keys(self::DETAILS[$mode]))]];

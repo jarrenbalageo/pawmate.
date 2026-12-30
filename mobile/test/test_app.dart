@@ -10,6 +10,7 @@ import 'package:pawmate/core/errors/failure.dart';
 import 'package:pawmate/core/errors/result.dart';
 import 'package:pawmate/core/media/photo_picker.dart';
 import 'package:pawmate/features/authentication/domain/repositories/auth_repository.dart';
+import 'package:pawmate/features/discovery/domain/discovery.dart';
 import 'package:pawmate/features/owner_profile/domain/owner_profile.dart';
 import 'package:pawmate/features/pets/domain/pet.dart';
 import 'package:pawmate/features/pets/domain/pet_catalog.dart';
@@ -64,6 +65,11 @@ const testCatalog = PetCatalog(
     PetMode.companion: [],
   },
   maxPhotos: 6,
+  filters: {
+    PetMode.playdate: {
+      'availability': ['weekends'],
+    },
+  },
 );
 
 const completePet = Pet(
@@ -165,12 +171,14 @@ class FakePetRepository implements PetRepository {
     String id,
     PetMode mode, {
     bool? active,
+    bool? shareDetails,
     Map<String, Object?>? details,
   }) => _change(id, (p) {
     final old =
         p.modeSettings(mode) ?? PetModeSettings(mode: mode, isActive: true);
     final next = old.copyWith(
       isActive: active ?? old.isActive,
+      shareDetails: shareDetails ?? old.shareDetails,
       details: details ?? old.details,
     );
     return p.copyWith(
@@ -195,6 +203,19 @@ class FakePetRepository implements PetRepository {
         ),
       );
   @override
+  Future<Result<Pet>> shareHealthRecord(String recordId, bool shared) =>
+      _change(
+        pets.values
+            .firstWhere((p) => p.healthRecords.any((r) => r.id == recordId))
+            .id,
+        (p) => p.copyWith(
+          healthRecords: [
+            for (final r in p.healthRecords)
+              r.id == recordId ? r.copyWith(shared: shared) : r,
+          ],
+        ),
+      );
+  @override
   Future<Result<Pet>> removeHealthRecord(String id, String recordId) => _change(
     id,
     (p) => p.copyWith(
@@ -207,6 +228,7 @@ Future<FakeAuthRepository> pumpApp(
   WidgetTester tester, {
   FakeAuthRepository? repo,
   FakePetRepository? pets,
+  FakeDiscoveryRepository? discovery,
   Size size = const Size(390, 844),
   Key? boundary,
 }) async {
@@ -228,6 +250,8 @@ Future<FakeAuthRepository> pumpApp(
   await swap<OwnerProfileRepository>(FakeProfileRepository(auth));
   await swap<PetRepository>(pets ?? FakePetRepository());
   await swap<PhotoPicker>(FakePicker());
+  await swap<DiscoveryRepository>(discovery ?? FakeDiscoveryRepository());
+  await swap<LocationSource>(FakeLocationSource());
   addTearDown(di.reset);
   await tester.pumpWidget(
     RepaintBoundary(
@@ -256,4 +280,82 @@ Future<void> enterAll(WidgetTester tester, List<String> values) async {
 Future<void> goBack(WidgetTester tester) async {
   await tester.pageBack();
   await tester.pumpAndSettle();
+}
+
+const testCandidate = Candidate(
+  id: 'c1',
+  name: 'Luna',
+  species: 'Dog',
+  breed: 'Beagle',
+  sex: 'female',
+  ageMonths: 30,
+  size: 'medium',
+  city: 'Cebu City',
+  distanceKm: 5,
+  temperament: ['calm'],
+  activity: 'low',
+  bio: 'Loves the park.',
+  details: {
+    'availability': ['weekends'],
+  },
+  healthRecords: [HealthRecord(id: 'r1', type: 'vaccination', name: 'Rabies')],
+  ownerName: 'Alex',
+  fit: FitStatus.profileFit,
+  factors: [
+    (
+      label: 'Availability',
+      detail: 'Shared availability: weekends.',
+      outcome: FactorOutcome.match,
+    ),
+  ],
+  disclaimer: 'Supervise play.',
+);
+
+class FakeLocationSource implements LocationSource {
+  @override
+  Future<Result<Coordinates>> current() async =>
+      const Ok((latitude: 10.3, longitude: 123.9));
+}
+
+class FakeDiscoveryRepository implements DiscoveryRepository {
+  FakeDiscoveryRepository([this.results = const {}]);
+
+  final Map<PetMode, List<Candidate>> results;
+  final filters = <PetMode, DiscoveryFilters>{};
+  Failure? nextFailure;
+  Coordinates? located;
+
+  @override
+  Future<Result<DiscoveryPage>> search(
+    String petId,
+    PetMode mode,
+    int page,
+  ) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) return Err(failure);
+    final f = filters[mode] ?? const DiscoveryFilters();
+    return Ok((
+      candidates: f.activeCount > 0 ? const [] : results[mode] ?? const [],
+      hasMore: false,
+      filters: f,
+      defaultDistanceKm: 50,
+    ));
+  }
+
+  @override
+  Future<Result<void>> saveFilters(
+    String petId,
+    PetMode mode,
+    DiscoveryFilters f,
+  ) async {
+    filters[mode] = f;
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<Pet>> saveLocation(String petId, Coordinates at) async {
+    located = at;
+    return Ok(completePet.copyWith(hasLocation: true));
+  }
 }

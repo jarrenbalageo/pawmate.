@@ -470,8 +470,7 @@ class DetailsStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AppBanner(
-          message:
-              'These details are optional and only visible to you for now.',
+          message: 'These details are optional and private until you share them. Written answers always stay private. A spayed or neutered pet is always left out of breeding results.',
         ),
         for (final m in state.saved.modes) ...[
           const SizedBox(height: AppSpacing.lg),
@@ -482,6 +481,14 @@ class DetailsStep extends StatelessWidget {
               tone: m.mode.tone,
               icon: m.mode.icon,
             ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Share ${m.mode.label.toLowerCase()} details'),
+            value: m.shareDetails,
+            onChanged: state.busy
+                ? null
+                : (on) => cubit.shareDetails(m.mode, on),
           ),
           _gap,
           for (final field in state.catalog!.details[m.mode] ?? <DetailField>[])

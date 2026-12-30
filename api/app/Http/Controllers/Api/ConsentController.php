@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MeResource;
+use App\Models\HealthRecord;
 use App\Models\User;
 use App\Support\ApiException;
 use Illuminate\Http\JsonResponse;
@@ -58,10 +59,17 @@ class ConsentController extends Controller
             throw new ApiException(422, 'consent_not_withdrawable', 'Only optional consents can be withdrawn here.');
         }
 
-        $request->user()->consents()
-            ->where('type', $type)
-            ->whereNull('withdrawn_at')
-            ->update(['withdrawn_at' => now()]);
+        $user = $request->user();
+        DB::transaction(function () use ($user, $type) {
+            $user->consents()
+                ->where('type', $type)
+                ->whereNull('withdrawn_at')
+                ->update(['withdrawn_at' => now()]);
+
+            if ($type === 'health_records') {
+                HealthRecord::whereIn('pet_id', $user->pets()->select('id'))->update(['share_summary' => false]);
+            }
+        });
 
         return new MeResource($request->user());
     }

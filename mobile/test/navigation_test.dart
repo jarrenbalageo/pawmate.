@@ -164,7 +164,9 @@ void main() {
       of: find.byType(NavigationBar),
       matching: find.text(t.label),
     );
-    for (final t in [AppTab.discover, AppTab.matches, AppTab.messages]) {
+    await tapOn(tester, tab(AppTab.discover));
+    expect(find.text('No active pets'), findsOneWidget);
+    for (final t in [AppTab.matches, AppTab.messages]) {
       await tapOn(tester, tab(t));
       expect(find.text('${t.label} is coming soon'), findsOneWidget);
     }

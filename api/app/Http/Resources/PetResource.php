@@ -34,6 +34,7 @@ class PetResource extends JsonResource
             'temperament_tags' => $this->temperament_tags,
             'activity_level' => $this->activity_level,
             'bio' => $this->bio,
+            'has_location' => $this->discovery_location !== null,
             'profile_status' => $this->profile_status,
             'completeness' => (int) round(100 * ($total - count($missing)) / $total),
             'missing_fields' => $missing,
@@ -46,6 +47,7 @@ class PetResource extends JsonResource
             'modes' => $this->modes->map(fn (PetMode $m) => [
                 'mode' => $m->mode,
                 'is_active' => $m->is_active,
+                'share_details' => $m->share_details,
                 'details' => (object) $m->details,
             ])->values(),
             'health_records' => $this->healthRecords->map(fn (HealthRecord $r) => [
@@ -57,6 +59,7 @@ class PetResource extends JsonResource
                 'notes' => $r->notes,
                 'source' => $r->source,
                 'verification_status' => $r->verification_status,
+                'share_summary' => $r->share_summary,
             ])->values(),
         ];
     }

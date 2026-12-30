@@ -6,6 +6,7 @@ import '../core/media/private_image.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/token_store.dart';
 import '../features/authentication/auth_dependencies.dart';
+import '../features/discovery/discovery_dependencies.dart';
 import '../features/owner_profile/owner_profile_dependencies.dart';
 import '../features/pets/pets_dependencies.dart';
 
@@ -22,5 +23,6 @@ GetIt configureDependencies(AppConfig config, {GetIt? container}) {
   registerAuthDependencies(di);
   registerOwnerProfileDependencies(di);
   registerPetsDependencies(di);
+  registerDiscoveryDependencies(di);
   return di;
 }

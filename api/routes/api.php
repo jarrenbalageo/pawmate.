@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsentController;
+use App\Http\Controllers\Api\DiscoveryController;
 use App\Http\Controllers\Api\PetController;
 use App\Http\Controllers\Api\PetDetailsController;
 use App\Http\Controllers\Api\ProfileController;
@@ -57,11 +58,20 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                     Route::post('photos', 'storePhoto')->middleware('throttle:uploads');
                     Route::get('photos/{photo}', 'showPhoto');
                     Route::delete('photos/{photo}', 'destroyPhoto');
+                    Route::put('location', 'putLocation')->middleware('throttle:location');
                     Route::put('modes/{mode}', 'putMode');
                     Route::delete('modes/{mode}', 'destroyMode');
                     Route::post('health-records', 'storeRecord');
                     Route::delete('health-records/{record}', 'destroyRecord');
                 });
+
+            Route::patch('health-records/{record}', [PetDetailsController::class, 'updateRecord'])->whereUuid('record');
+
+            Route::controller(DiscoveryController::class)->group(function () {
+                Route::get('discovery', 'index');
+                Route::get('discovery/pets/{pet}/photos/{photo}', 'photo')->whereUuid(['pet', 'photo']);
+                Route::put('pets/{pet}/modes/{mode}/preferences', 'putPreferences')->whereUuid('pet');
+            });
         });
     });
 });

@@ -21,6 +21,7 @@ abstract class PetModeSettings with _$PetModeSettings {
   const factory PetModeSettings({
     required PetMode mode,
     required bool isActive,
+    @Default(false) bool shareDetails,
     @Default({}) Map<String, Object?> details,
   }) = _PetModeSettings;
 }
@@ -35,6 +36,8 @@ abstract class HealthRecord with _$HealthRecord {
     String? issuer,
     String? notes,
     @Default('owner_provided') String source,
+    @Default('not_submitted') String verification,
+    @Default(false) bool shared,
   }) = _HealthRecord;
 }
 
@@ -54,6 +57,7 @@ abstract class Pet with _$Pet {
     String? ageConfidence,
     String? size,
     String? city,
+    @Default(false) bool hasLocation,
     @Default([]) List<String> temperament,
     String? activity,
     String? bio,
@@ -67,6 +71,13 @@ abstract class Pet with _$Pet {
 
   bool get isNew => id.isEmpty;
   bool get isComplete => !isNew && missingFields.isEmpty;
+
+  List<PetMode> get activeModes => status != PetStatus.active
+      ? const []
+      : [
+          for (final m in modes)
+            if (m.isActive) m.mode,
+        ];
 
   PetModeSettings? modeSettings(PetMode mode) =>
       modes.where((m) => m.mode == mode).firstOrNull;

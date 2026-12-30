@@ -6,9 +6,9 @@
 - Features with data use `data`, `domain`, and `presentation`. UI-only onboarding has only `presentation`.
 
 ## Status
-Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, and owner-provided health records.
+Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, and discovery with filters and compatibility explanations.
 
-Not built: Discover, Matches, and Messages. Signed-in users land on My Pets.
+Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 
 ## Assumptions
 - The product name is **Pawmate**, set in `AppBrand` (`lib/core/config/app_config.dart`) and the platform manifests.
@@ -30,12 +30,22 @@ Not built: Discover, Matches, and Messages. Signed-in users land on My Pets.
 
 ### Owner and pet profiles
 - Dogs, cats, and a short sample breed list are seeded. Owners can type a breed that isn't listed.
-- Only a city or area and a sharing preference are stored. Device location waits for discovery.
 - Phone verification is skipped until an SMS provider is chosen.
-- Mode-specific details are JSON, defined in `api/app/Support/PetOptions.php`, and visible only to the owner for now.
-- Pet photos start as pending moderation. Discovery must show only approved photos and use a narrower resource than `PetResource`.
+- Mode-specific details are JSON, defined in `api/app/Support/PetOptions.php`.
+- Pet photos start as pending moderation, except in `APP_ENV=local`, where uploads are auto-approved until moderation exists.
 - Health records are owner-provided text only. Document upload and verification come later.
 - CRUD features call repositories directly from cubits, without pass-through use cases.
+
+### Discovery
+- Discovery is a browsable list. Like and pass arrive with matching, so no placeholder buttons are shown.
+- Each result carries its full detail, which replaces a separate `/recommendations` endpoint.
+- Device location is optional. Without it on either side, pets match on the city name. The default radius is 50 km.
+- Owners who share only their city are matched on a coarser grid of about 11 km, and their distance is hidden.
+- Mode details and health records are shared only by opt-in. Free text, issuers, notes, and owner photos stay private. The one exception is that a spayed or neutered pet is always excluded from breeding.
+- Ineligible breeding candidates are hidden. Unknown sex or reproductive status is shown and flagged.
+- `eligibility_rules` apply only once reviewed. Supported keys: `min_age_months` and `max_age_months` (`{"months": n}`) and `same_breed_only`. Other keys produce a review warning. Breeding always asks for more information because relatedness can't be assessed.
+- Ranking weights are internal and provisional. Playdate favors shared availability and similar activity and size. Companion favors shared temperament and socialization.
+- `DemoSeeder` adds local sample owners and pets around Baguio.
 
 ## TODO
 - Move photos to object storage and add a moderation workflow before launch.
@@ -50,6 +60,6 @@ Not built: Discover, Matches, and Messages. Signed-in users land on My Pets.
 - Veterinary-reviewed eligibility rules. Until then, show "insufficient data for a breeding assessment".
 - Pedigree and breeding history in the MVP (proposed: "Not provided").
 - Mapping between record sources, verification states, and UI labels.
-- Whether ineligible candidates are hidden (proposed) or shown, and whether undo exists (proposed: no).
-- How Companion mode differs from Playdate mode.
+- Whether undo exists (proposed: no).
+- Whether the provisional Companion ranking is the right distinction from Playdate mode.
 - Provider for phone and identity verification.

@@ -33,6 +33,7 @@ class PetController extends Controller
             'options' => PetOptions::COMMON,
             'modes' => PetOptions::MODES,
             'details' => PetOptions::DETAILS,
+            'filters' => collect(PetOptions::MODES)->mapWithKeys(fn ($m) => [$m => (object) PetOptions::filterChoices($m)]),
             'max_photos' => config('pawmate.pets.max_photos'),
         ]]);
     }

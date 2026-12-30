@@ -22,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('uploads', fn (Request $r) => Limit::perMinute(20)->by('uploads:'.$r->user()->id));
 
+        // Limits probing other owners' locations by moving around the map.
+        RateLimiter::for('location', fn (Request $r) => Limit::perHour(20)->by('location:'.$r->user()->id));
+
         RateLimiter::for('auth', fn (Request $r) => [
             Limit::perMinute(10)->by('auth:'.$r->path().':'.$identity($r)),
             Limit::perMinute(30)->by('auth-ip:'.$r->ip()),

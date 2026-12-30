@@ -20,6 +20,7 @@ Pet petFromJson(Json j) => Pet(
   ageConfidence: j['age_confidence'] as String?,
   size: j['size_category'] as String?,
   city: j['city_or_service_area'] as String?,
+  hasLocation: j['has_location'] as bool? ?? false,
   temperament: _strings(j['temperament_tags']),
   activity: j['activity_level'] as String?,
   bio: j['bio'] as String?,
@@ -40,21 +41,25 @@ Pet petFromJson(Json j) => Pet(
       PetModeSettings(
         mode: PetMode.values.byName(m['mode'] as String),
         isActive: m['is_active'] as bool,
+        shareDetails: m['share_details'] as bool? ?? false,
         details: Map.of(m['details'] as Json),
       ),
   ],
   healthRecords: [
-    for (final r in _list(j['health_records']))
-      HealthRecord(
-        id: r['id'] as String,
-        type: r['record_type'] as String,
-        name: r['name'] as String,
-        recordedOn: _date(r['recorded_on']),
-        issuer: r['issuer'] as String?,
-        notes: r['notes'] as String?,
-        source: r['source'] as String,
-      ),
+    for (final r in _list(j['health_records'])) recordFromJson(r),
   ],
+);
+
+HealthRecord recordFromJson(Json r) => HealthRecord(
+  id: r['id'] as String,
+  type: r['record_type'] as String,
+  name: r['name'] as String,
+  recordedOn: _date(r['recorded_on']),
+  issuer: r['issuer'] as String?,
+  notes: r['notes'] as String?,
+  source: r['source'] as String,
+  verification: r['verification_status'] as String? ?? 'not_submitted',
+  shared: r['share_summary'] as bool? ?? false,
 );
 
 Json petToJson(Pet p) => {
@@ -110,4 +115,10 @@ PetCatalog catalogFromJson(Json j) => PetCatalog(
     ]),
   ),
   maxPhotos: j['max_photos'] as int,
+  filters: ((j['filters'] as Json?) ?? const {}).map(
+    (mode, fields) => MapEntry(
+      PetMode.values.byName(mode),
+      (fields as Json).map((k, v) => MapEntry(k, _strings(v))),
+    ),
+  ),
 );

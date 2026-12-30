@@ -52,6 +52,10 @@ class ApiClient {
     Json? body,
   }) => _send(method, path, body, parse);
 
+  /// Parses the whole payload, for paginated responses.
+  Future<Result<T>> getPage<T>(String path, T Function(Json payload) parse) =>
+      _request('GET', path, null, (payload) => parse(payload as Json));
+
   Future<Result<List<T>>> getList<T>(String path, T Function(Json) parse) =>
       _request(
         'GET',

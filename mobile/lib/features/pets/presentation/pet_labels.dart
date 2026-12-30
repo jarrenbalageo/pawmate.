@@ -40,13 +40,16 @@ String petLabel(String key) {
 }
 
 String? petAge(Pet pet, [DateTime? now]) {
-  final months = pet.ageInMonths(now ?? DateTime.now());
+  return ageLabel(pet.ageInMonths(now ?? DateTime.now()), pet.ageConfidence);
+}
+
+String? ageLabel(int? months, String? confidence) {
   if (months == null) return null;
   final years = months ~/ 12;
   final text = years == 0
       ? '$months ${months == 1 ? 'month' : 'months'}'
       : '$years ${years == 1 ? 'year' : 'years'}';
-  return pet.ageConfidence == 'estimated' ? 'About $text' : text;
+  return confidence == 'estimated' ? 'About $text' : text;
 }
 
 String petSummary(Pet pet) => [

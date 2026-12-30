@@ -21,10 +21,12 @@ abstract interface class PetRepository {
     String id,
     PetMode mode, {
     bool? active,
+    bool? shareDetails,
     Map<String, Object?>? details,
   });
   Future<Result<Pet>> removeMode(String id, PetMode mode);
 
   Future<Result<Pet>> addHealthRecord(String id, HealthRecord record);
+  Future<Result<Pet>> shareHealthRecord(String recordId, bool shared);
   Future<Result<Pet>> removeHealthRecord(String id, String recordId);
 }

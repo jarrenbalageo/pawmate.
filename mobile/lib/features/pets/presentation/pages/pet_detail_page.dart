@@ -179,13 +179,20 @@ class PetDetailPage extends StatelessWidget {
         ),
         FormSection(
           title: 'Health records',
-          note: 'Only you can see these records.',
+          note: pet.healthRecords.isEmpty ? null : 'Private until you share them. Sharing shows the name, type, and date.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (pet.healthRecords.isEmpty)
                 Text('Not provided.', style: muted),
-              for (final r in pet.healthRecords) HealthRecordTile(r),
+              for (final r in pet.healthRecords)
+                HealthRecordTile(
+                  r,
+                  showSharing: editable || r.shared,
+                  onShare: busy
+                      ? null
+                      : (on) => cubit.shareRecord(pet.id, r.id, on),
+                ),
               if (editable)
                 Align(
                   alignment: AlignmentDirectional.centerStart,

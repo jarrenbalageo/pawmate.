@@ -64,12 +64,17 @@ class ApiPetRepository implements PetRepository {
     String id,
     PetMode mode, {
     bool? active,
+    bool? shareDetails,
     Map<String, Object?>? details,
   }) => _api.send(
     'PUT',
     '/pets/$id/modes/${mode.name}',
     petFromJson,
-    body: {'is_active': ?active, 'details': ?details},
+    body: {
+      'is_active': ?active,
+      'share_details': ?shareDetails,
+      'details': ?details,
+    },
   );
 
   @override
@@ -82,6 +87,15 @@ class ApiPetRepository implements PetRepository {
         '/pets/$id/health-records',
         petFromJson,
         body: recordToJson(record),
+      );
+
+  @override
+  Future<Result<Pet>> shareHealthRecord(String recordId, bool shared) =>
+      _api.send(
+        'PATCH',
+        '/health-records/$recordId',
+        petFromJson,
+        body: {'share_summary': shared},
       );
 
   @override

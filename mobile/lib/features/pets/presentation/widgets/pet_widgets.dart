@@ -66,9 +66,17 @@ class PetModeToggles extends StatelessWidget {
 }
 
 class HealthRecordTile extends StatelessWidget {
-  const HealthRecordTile(this.record, {super.key, this.onRemove});
+  const HealthRecordTile(
+    this.record, {
+    super.key,
+    this.onRemove,
+    this.showSharing = false,
+    this.onShare,
+  });
   final HealthRecord record;
   final VoidCallback? onRemove;
+  final bool showSharing;
+  final ValueChanged<bool>? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -102,13 +110,36 @@ class HealthRecordTile extends StatelessWidget {
                 ),
                 if (record.notes case final notes?)
                   Text(notes, style: AppTypography.bodySmall),
-                AppStatusChip(
-                  label: petLabel(record.source),
-                  tone: record.source == 'professionally_verified'
-                      ? AppTone.success
-                      : AppTone.neutral,
-                  icon: Icons.person_outline_rounded,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    AppStatusChip(
+                      label: petLabel(record.source),
+                      tone: record.source == 'professionally_verified'
+                          ? AppTone.success
+                          : AppTone.neutral,
+                      icon: Icons.person_outline_rounded,
+                    ),
+                    if (record.verification != 'not_submitted')
+                      AppStatusChip(
+                        label: petLabel(record.verification),
+                        tone: record.verification == 'verified'
+                            ? AppTone.success
+                            : AppTone.info,
+                      ),
+                  ],
                 ),
+                if (showSharing)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Share in Discover',
+                      style: AppTypography.bodySmall,
+                    ),
+                    value: record.shared,
+                    onChanged: onShare,
+                  ),
               ],
             ),
           ),

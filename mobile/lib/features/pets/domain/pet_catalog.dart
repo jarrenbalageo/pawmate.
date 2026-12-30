@@ -29,12 +29,16 @@ class PetCatalog {
     required this.options,
     required this.details,
     required this.maxPhotos,
+    this.filters = const {},
   });
 
   final List<Species> species;
   final Map<String, List<String>> options;
   final Map<PetMode, List<DetailField>> details;
   final int maxPhotos;
+
+  /// Mode-specific discovery filters and their choices.
+  final Map<PetMode, Map<String, List<String>>> filters;
 
   List<String> choices(String key) => options[key] ?? const [];
 

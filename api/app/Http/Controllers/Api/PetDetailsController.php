@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PetResource;
+use App\Models\HealthRecord;
 use App\Models\Pet;
 use App\Services\PhotoStorage;
 use App\Support\ApiException;
@@ -32,11 +33,15 @@ class PetDetailsController extends Controller
             DB::transaction(function () use ($pet, $full, $thumb) {
                 Pet::whereKey($pet->id)->lockForUpdate()->first();
                 $this->ensurePhotoRoom($pet);
-                $pet->photos()->create([
+                $photo = $pet->photos()->make([
                     'path' => $full,
                     'thumbnail_path' => $thumb,
                     'position' => ($pet->photos()->max('position') ?? -1) + 1,
                 ]);
+                if (app()->environment('local') && config('pawmate.photos.auto_approve')) {
+                    $photo->moderation_status = 'approved';
+                }
+                $photo->save();
             });
         } catch (\Throwable $e) {
             $this->photos->delete($full, $thumb);
@@ -69,7 +74,7 @@ class PetDetailsController extends Controller
         $pet = PetController::editable($request, $pet);
         abort_unless(in_array($mode, PetOptions::MODES, true), 404);
 
-        $data = $request->validate(['is_active' => ['sometimes', 'boolean']] + PetOptions::detailRules($mode));
+        $data = $request->validate(['is_active' => ['sometimes', 'boolean'], 'share_details' => ['sometimes', 'boolean']] + PetOptions::detailRules($mode));
         if (array_key_exists('details', $data)) {
             $data['details'] = array_filter($data['details'], fn ($v) => $v !== null && $v !== []);
         }
@@ -112,6 +117,36 @@ class PetDetailsController extends Controller
         $pet->healthRecords()->create($data);
 
         return PetController::resource($pet)->response()->setStatusCode(201);
+    }
+
+    public function putLocation(Request $request, string $pet): PetResource
+    {
+        $pet = PetController::editable($request, $pet);
+        $data = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+        $pet->setDiscoveryLocation((float) $data['latitude'], (float) $data['longitude']);
+
+        return PetController::resource($pet);
+    }
+
+    public function updateRecord(Request $request, string $record): PetResource
+    {
+        $record = HealthRecord::whereIn('pet_id', $request->user()->pets()->select('id'))->findOrFail($record);
+        $share = (bool) $request->validate(['share_summary' => ['required', 'boolean']])['share_summary'];
+
+        // Hiding is always allowed; sharing needs consent and an editable pet.
+        $pet = PetController::owned($request, $record->pet_id);
+        if ($share) {
+            $pet = PetController::editable($request, $record->pet_id);
+            if (! $request->user()->hasConsent('health_records')) {
+                throw new ApiException(403, 'health_consent_required', 'Give consent before sharing health records.');
+            }
+        }
+        $record->forceFill(['share_summary' => $share])->save();
+
+        return PetController::resource($pet);
     }
 
     public function destroyRecord(Request $request, string $pet, string $record): PetResource
