@@ -42,6 +42,7 @@ Future<T?> showAppSheet<T>(
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
+  useRootNavigator: true,
   useSafeArea: true,
   builder: (context) => SafeArea(
     child: SingleChildScrollView(

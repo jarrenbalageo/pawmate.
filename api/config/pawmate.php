@@ -1,0 +1,40 @@
+<?php
+
+return [
+    'auth_code' => [
+        'ttl_minutes' => 15,
+        'max_attempts' => 5,
+        'resend_seconds' => 60,
+    ],
+
+    'pets' => [
+        'max_per_owner' => 10,
+        'max_photos' => 6,
+    ],
+
+    'photos' => [
+        'disk' => env('PHOTO_DISK', 'local'),
+        'max_kb' => 5120,
+        // Honored only when APP_ENV=local. Remove once moderation exists.
+        'auto_approve' => env('PHOTO_AUTO_APPROVE', true),
+    ],
+
+    'discovery' => [
+        'default_distance_km' => 50,
+        'per_page' => 20,
+        'max_candidates' => 500,
+    ],
+
+    // Bumping a version makes every user accept that policy again.
+    'policies' => [
+        'required' => [
+            'terms' => 'draft-1',
+            'privacy' => 'draft-1',
+            'community_rules' => 'draft-1',
+            'animal_welfare' => 'draft-1',
+        ],
+        'optional' => [
+            'health_records' => 'draft-1',
+        ],
+    ],
+];

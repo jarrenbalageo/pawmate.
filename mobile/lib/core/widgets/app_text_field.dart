@@ -16,7 +16,16 @@ class AppTextField extends StatefulWidget {
     this.autofillHints,
     this.onSubmitted,
     this.enabled = true,
+    this.maxLines = 1,
+    this.maxLength,
+    this.onChanged,
+    this.textCapitalization = TextCapitalization.none,
   });
+
+  final int maxLines;
+  final int? maxLength;
+  final ValueChanged<String>? onChanged;
+  final TextCapitalization textCapitalization;
 
   final String label;
   final TextEditingController controller;
@@ -69,6 +78,15 @@ class _AppTextFieldState extends State<AppTextField> {
       textInputAction: widget.textInputAction,
       autofillHints: widget.autofillHints,
       onFieldSubmitted: widget.onSubmitted,
+      onChanged: widget.onChanged,
+      maxLines: widget.maxLines,
+      minLines: widget.maxLines > 1 ? 2 : 1,
+      maxLength: widget.maxLength,
+      buildCounter: widget.maxLines > 1
+          ? null
+          : (_, {required currentLength, required isFocused, maxLength}) =>
+                null,
+      textCapitalization: widget.textCapitalization,
       decoration: InputDecoration(
         suffixIcon: secret
             ? IconButton(

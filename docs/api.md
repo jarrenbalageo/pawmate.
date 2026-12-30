@@ -1,0 +1,95 @@
+# API contract
+
+Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Authorization: Bearer <token>`.
+
+## Conventions
+- Success: `{ "data": ... }` or `204` with no body.
+- Lists are paginated: `{ "data": [...], "current_page", "last_page", "per_page", "total" }`.
+- Error: `{ "error": { "code", "message", "fields": { "field": "message" }, "request_id" } }`.
+- Every response has an `X-Request-Id` header.
+- IDs are UUIDs, except species and breeds. Ownership always comes from the token.
+- Limits: 120 requests/min overall, 20 photo uploads/min, 20 location updates/hour, 10/min per identity on auth routes, 5 code emails/hour per identity.
+
+## Implemented
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | `/auth/register` | `email`, `password`, `device_name?` | 201 `{ token, user }` |
+| POST | `/auth/login` | `email`, `password`, `device_name?` | 200 `{ token, user }` |
+| POST | `/auth/logout` | | 204 |
+| POST | `/auth/forgot-password` | `email` | 202, same for unknown emails |
+| POST | `/auth/reset-password` | `email`, `code`, `password` | 204, revokes all tokens |
+| POST | `/auth/verify-email` | `code` | 200 `user` |
+| POST | `/auth/resend-verification` | | 202 |
+| GET | `/me` | | 200 `user` |
+| GET | `/consents` | | 200 consent history |
+| POST | `/consents` | `consents: [{ type, version }]` | 200 `user` |
+| DELETE | `/consents/{type}` | | 200 `user`, optional types only |
+
+`user` is `{ id, email, email_verified, pending_consents: [{ type, version }], health_records_consent: { type, version, granted }, profile }`.
+`profile` is null until set up, then `{ display_name, city_or_service_area, location_precision, identity_status, photo_url }`.
+
+- Passwords need 8–72 characters with a letter and a number.
+- Codes are 6 digits, single use, valid 15 minutes, and lock after 5 wrong tries. Resend cooldown is 60 seconds.
+- Tokens expire after 30 days.
+- Consent types: `terms`, `privacy`, `community_rules`, `animal_welfare` (required) and `health_records` (optional).
+
+Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `pet_not_discoverable`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
+
+### Owner and pets
+These require a verified email and current consents (`account:consented`). Every pet route is owner-only.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| PATCH | `/me` | `display_name`, `city_or_service_area`, `location_precision?` (`city` or `approximate`) | 200 `user` |
+| GET | `/me/photo` | | JPEG |
+| POST | `/me/photo` | multipart `photo` | 200 `user` |
+| DELETE | `/me/photo` | | 200 `user` |
+| GET | `/pet-options` | | 200 `{ species, options, modes, details, filters, max_photos }` |
+| GET | `/pets` | | 200 all own pets, unpaginated |
+| POST | `/pets` | `name`, other pet fields optional | 201 `pet` (draft) |
+| GET | `/pets/{pet}` | | 200 `pet` |
+| PATCH | `/pets/{pet}` | any pet field, `profile_status?` (`active` or `paused`) | 200 `pet` |
+| DELETE | `/pets/{pet}` | | 204 |
+| POST | `/pets/{pet}/photos` | multipart `photo` | 201 `pet` |
+| GET | `/pets/{pet}/photos/{photo}` | `?size=thumb` optional | JPEG |
+| DELETE | `/pets/{pet}/photos/{photo}` | | 200 `pet` |
+| PUT | `/pets/{pet}/location` | `latitude`, `longitude` | 200 `pet` |
+| PUT | `/pets/{pet}/modes/{mode}` | `is_active?`, `share_details?`, `details?` | 200 `pet` |
+| DELETE | `/pets/{pet}/modes/{mode}` | | 200 `pet` |
+| POST | `/pets/{pet}/health-records` | `record_type`, `name`, `recorded_on?`, `issuer?`, `notes?` | 201 `pet` |
+| DELETE | `/pets/{pet}/health-records/{record}` | | 200 `pet` |
+| PATCH | `/health-records/{record}` | `share_summary` | 200 `pet` |
+
+- Pet fields: `name`, `species_id`, `breed_id` or free-text `breed_name`, `sex`, `date_of_birth`, `age_confidence`, `size_category`, `city_or_service_area`, `temperament_tags` (up to 5), `activity_level`, `bio`. Allowed values come from `/pet-options`.
+- `pet` also includes `has_location`, `profile_status`, `completeness`, `missing_fields`, `photos`, `modes`, and `health_records`. See `api/app/Http/Resources/PetResource.php`.
+- A pet can be activated only when `missing_fields` is empty. An active pet that loses a required field returns to `draft`.
+- Modes are `breeding`, `playdate`, and `companion`. `details` replaces the whole set for that mode.
+- Photos: JPEG, PNG, or WebP, up to 5 MB and 200–6000 px per side. They are re-encoded as JPEG without metadata. Photo URLs are relative to the base path and need the token.
+- Limits: 10 pets per owner, 6 photos and 50 health records per pet.
+- Adding a health record needs `health_records` consent. Deleting one does not.
+
+- Location is rounded to 0.01° (about 1 km) before storage and is never returned.
+- `share_details` and `share_summary` default to false. Sharing a record needs consent; withdrawing consent unshares all records.
+
+### Discovery
+Requires `account:consented`.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/discovery?pet_id=&mode=&page=` | | 200 paginated candidates, plus `preferences` and `default_distance_km` |
+| GET | `/discovery/pets/{pet}/photos/{photo}` | `?size=thumb` optional | JPEG, approved photos only |
+| PUT | `/pets/{pet}/modes/{mode}/preferences` | `max_distance_km?`, `min_age_months?`, `max_age_months?`, `filters?` | 200 preferences |
+
+- `filters` holds `breed_ids` and the mode's keys from `/pet-options`, each a list. `PUT` replaces all preferences.
+- A candidate includes its public details, shared records, and `compatibility: { status, factors, warnings, disclaimer }`. See `api/app/Http/Resources/CandidateResource.php`.
+- `status` is `profile_fit`, `more_info`, or `vet_review`. `distance_km` is rounded, and null unless the other owner shares approximate distance.
+
+## Planned
+All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
+
+- **Matching:** `POST /swipes`, `GET /matches`, `GET /matches/{match}`
+- **Messaging:** `GET /conversations`, `GET|POST /conversations/{conversation}/messages`, `POST /conversations/{conversation}/read`, `POST|DELETE /device-tokens`
+- **Records:** `POST /health-records/{record}/documents`, `POST /pets/{pet}/verification-requests`
+- **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `POST /matches/{match}/unmatch`, `DELETE /me`, `POST /me/export`
+- **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`

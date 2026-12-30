@@ -85,10 +85,10 @@ class UnavailableTabPage extends StatelessWidget {
     appBar: AppBar(title: Text(tab.label)),
     body: AppEmptyState(
       icon: tab.icon,
-      title: '${tab.label} isn’t built yet',
-      message: 'This preview is only available in development builds.',
-      actionLabel: 'Back to welcome',
-      onAction: () => context.go(AppRoutes.welcome),
+      title: '${tab.label} is coming soon',
+      message: 'This part of the app isn’t available yet.',
+      actionLabel: 'Go to My Pets',
+      onAction: () => context.go(AppRoutes.myPets),
     ),
   );
 }

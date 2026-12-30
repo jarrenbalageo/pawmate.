@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -37,19 +39,22 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AuthFormCubit, AuthFormState>(
+    return BlocConsumer<AuthFormCubit, AuthFormState>(
+      listenWhen: (_, next) => next.succeeded(),
+      listener: (context, _) =>
+          context.go(AppRoutes.resetPassword, extra: _email.text.trim()),
       builder: (context, state) => AppPage(
         title: 'Reset your password',
         actions: [
           AppButton(
-            label: 'Send reset link',
+            label: 'Send reset code',
             isLoading: state.isSubmitting,
             onPressed: _submit,
           ),
         ],
         children: [
           Text(
-            'Enter the email you signed up with and we’ll send you a reset link.',
+            'Enter the email you signed up with and we’ll send you a reset code.',
             style: AppTypography.body.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -68,11 +73,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               onSubmitted: (_) => _submit(),
             ),
           ),
-          AuthFeedback(
-            state: state,
-            successMessage:
-                'If an account uses that email, a reset link is on its way.',
-          ),
+          AuthFeedback(state: state, inlineFields: const {'email'}),
         ],
       ),
     );

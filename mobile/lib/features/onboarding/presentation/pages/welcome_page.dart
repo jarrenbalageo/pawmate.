@@ -13,9 +13,7 @@ import '../widgets/welcome_illustration.dart';
 import 'policy_page.dart';
 
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key, this.showShellPreview = false});
-
-  final bool showShellPreview;
+  const WelcomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +42,7 @@ class WelcomePage extends StatelessWidget {
                   child: IntrinsicHeight(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [..._intro(context), _actions(context)],
+                      children: [..._intro(), _actions(context)],
                     ),
                   ),
                 ),
@@ -56,24 +54,12 @@ class WelcomePage extends StatelessWidget {
     );
   }
 
-  List<Widget> _intro(BuildContext context) => [
+  List<Widget> _intro() => [
     ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: BrandLogo(),
-            ),
-          ),
-          if (showShellPreview)
-            IconButton(
-              tooltip: 'Preview main tabs (debug)',
-              icon: const Icon(Icons.developer_mode_rounded),
-              onPressed: () => context.go(AppRoutes.discover),
-            ),
-        ],
+      child: const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: BrandLogo(),
       ),
     ),
     const SizedBox(height: AppSpacing.md),
@@ -123,7 +109,7 @@ class WelcomePage extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.center,
           children: [
-            for (final policy in Policy.values)
+            for (final policy in Policy.welcomeLinks)
               TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.textSecondaryStrong,
@@ -132,7 +118,7 @@ class WelcomePage extends StatelessWidget {
                     decoration: TextDecoration.underline,
                   ),
                 ),
-                onPressed: () => context.go(AppRoutes.policy(policy.id)),
+                onPressed: () => context.push(AppRoutes.policy(policy.id)),
                 child: Text(policy.linkLabel),
               ),
           ],

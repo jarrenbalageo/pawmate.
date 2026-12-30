@@ -1,0 +1,77 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ConsentController;
+use App\Http\Controllers\Api\DiscoveryController;
+use App\Http\Controllers\Api\PetController;
+use App\Http\Controllers\Api\PetDetailsController;
+use App\Http\Controllers\Api\ProfileController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->middleware('throttle:api')->group(function () {
+    Route::prefix('auth')->controller(AuthController::class)->group(function () {
+        Route::middleware('throttle:auth')->group(function () {
+            Route::post('register', 'register')->name('auth.register');
+            Route::post('login', 'login')->name('auth.login');
+            Route::post('forgot-password', 'forgotPassword')->middleware('throttle:codes')->name('auth.forgot');
+            Route::post('reset-password', 'resetPassword')->name('auth.reset');
+        });
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('logout', 'logout');
+
+            Route::middleware(['account', 'throttle:auth'])->group(function () {
+                Route::post('verify-email', 'verifyEmail')->name('auth.verify');
+                Route::post('resend-verification', 'resendVerification')->middleware('throttle:codes');
+            });
+        });
+    });
+
+    Route::middleware(['auth:sanctum', 'account'])->group(function () {
+        Route::get('me', [ProfileController::class, 'show']);
+
+        Route::middleware('account:verified')->controller(ConsentController::class)->group(function () {
+            Route::get('consents', 'index');
+            Route::post('consents', 'store');
+            Route::delete('consents/{type}', 'destroy');
+        });
+
+        Route::middleware('account:consented')->group(function () {
+            Route::controller(ProfileController::class)->group(function () {
+                Route::patch('me', 'update');
+                Route::get('me/photo', 'showPhoto');
+                Route::post('me/photo', 'storePhoto')->middleware('throttle:uploads');
+                Route::delete('me/photo', 'destroyPhoto');
+            });
+
+            Route::controller(PetController::class)->group(function () {
+                Route::get('pet-options', 'options');
+                Route::get('pets', 'index');
+                Route::post('pets', 'store');
+                Route::get('pets/{pet}', 'show')->whereUuid('pet');
+                Route::patch('pets/{pet}', 'update')->whereUuid('pet');
+                Route::delete('pets/{pet}', 'destroy')->whereUuid('pet');
+            });
+
+            Route::prefix('pets/{pet}')->whereUuid(['pet', 'photo', 'record'])
+                ->controller(PetDetailsController::class)->group(function () {
+                    Route::post('photos', 'storePhoto')->middleware('throttle:uploads');
+                    Route::get('photos/{photo}', 'showPhoto');
+                    Route::delete('photos/{photo}', 'destroyPhoto');
+                    Route::put('location', 'putLocation')->middleware('throttle:location');
+                    Route::put('modes/{mode}', 'putMode');
+                    Route::delete('modes/{mode}', 'destroyMode');
+                    Route::post('health-records', 'storeRecord');
+                    Route::delete('health-records/{record}', 'destroyRecord');
+                });
+
+            Route::patch('health-records/{record}', [PetDetailsController::class, 'updateRecord'])->whereUuid('record');
+
+            Route::controller(DiscoveryController::class)->group(function () {
+                Route::get('discovery', 'index');
+                Route::get('discovery/pets/{pet}/photos/{photo}', 'photo')->whereUuid(['pet', 'photo']);
+                Route::put('pets/{pet}/modes/{mode}/preferences', 'putPreferences')->whereUuid('pet');
+            });
+        });
+    });
+});

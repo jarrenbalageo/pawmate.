@@ -126,12 +126,12 @@ return failure(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function()?  submitting,TResult Function( String email)?  success,TResult Function( Failure failure)?  failure,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function( AuthAction action)?  submitting,TResult Function( AuthAction action)?  success,TResult Function( Failure failure)?  failure,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case AuthFormIdle() when idle != null:
 return idle();case AuthFormSubmitting() when submitting != null:
-return submitting();case AuthFormSuccess() when success != null:
-return success(_that.email);case AuthFormFailure() when failure != null:
+return submitting(_that.action);case AuthFormSuccess() when success != null:
+return success(_that.action);case AuthFormFailure() when failure != null:
 return failure(_that.failure);case _:
   return orElse();
 
@@ -150,12 +150,12 @@ return failure(_that.failure);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function()  submitting,required TResult Function( String email)  success,required TResult Function( Failure failure)  failure,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function( AuthAction action)  submitting,required TResult Function( AuthAction action)  success,required TResult Function( Failure failure)  failure,}) {final _that = this;
 switch (_that) {
 case AuthFormIdle():
 return idle();case AuthFormSubmitting():
-return submitting();case AuthFormSuccess():
-return success(_that.email);case AuthFormFailure():
+return submitting(_that.action);case AuthFormSuccess():
+return success(_that.action);case AuthFormFailure():
 return failure(_that.failure);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -170,12 +170,12 @@ return failure(_that.failure);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function()?  submitting,TResult? Function( String email)?  success,TResult? Function( Failure failure)?  failure,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function( AuthAction action)?  submitting,TResult? Function( AuthAction action)?  success,TResult? Function( Failure failure)?  failure,}) {final _that = this;
 switch (_that) {
 case AuthFormIdle() when idle != null:
 return idle();case AuthFormSubmitting() when submitting != null:
-return submitting();case AuthFormSuccess() when success != null:
-return success(_that.email);case AuthFormFailure() when failure != null:
+return submitting(_that.action);case AuthFormSuccess() when success != null:
+return success(_that.action);case AuthFormFailure() when failure != null:
 return failure(_that.failure);case _:
   return null;
 
@@ -220,42 +220,78 @@ String toString() {
 
 
 class AuthFormSubmitting implements AuthFormState {
-  const AuthFormSubmitting();
+  const AuthFormSubmitting(this.action);
   
 
+ final  AuthAction action;
 
-
+/// Create a copy of AuthFormState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AuthFormSubmittingCopyWith<AuthFormSubmitting> get copyWith => _$AuthFormSubmittingCopyWithImpl<AuthFormSubmitting>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthFormSubmitting);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthFormSubmitting&&(identical(other.action, action) || other.action == action));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,action);
+}
 
 @override
 String toString() {
-    return 'AuthFormState.submitting()';
+    return 'AuthFormState.submitting(action: $action)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $AuthFormSubmittingCopyWith<$Res> implements $AuthFormStateCopyWith<$Res> {
+  factory $AuthFormSubmittingCopyWith(AuthFormSubmitting value, $Res Function(AuthFormSubmitting) _then) = _$AuthFormSubmittingCopyWithImpl;
+@useResult
+$Res call({
+ AuthAction action
+});
 
 
+
+
+}
+/// @nodoc
+class _$AuthFormSubmittingCopyWithImpl<$Res>
+    implements $AuthFormSubmittingCopyWith<$Res> {
+  _$AuthFormSubmittingCopyWithImpl(this._self, this._then);
+
+  final AuthFormSubmitting _self;
+  final $Res Function(AuthFormSubmitting) _then;
+
+/// Create a copy of AuthFormState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? action = null,}) {
+  return _then(AuthFormSubmitting(
+null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
+as AuthAction,
+  ));
+}
+
+
+}
 
 /// @nodoc
 
 
 class AuthFormSuccess implements AuthFormState {
-  const AuthFormSuccess(this.email);
+  const AuthFormSuccess(this.action);
   
 
- final  String email;
+ final  AuthAction action;
 
 /// Create a copy of AuthFormState
 /// with the given fields replaced by the non-null parameter values.
@@ -267,18 +303,18 @@ $AuthFormSuccessCopyWith<AuthFormSuccess> get copyWith => _$AuthFormSuccessCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthFormSuccess&&(identical(other.email, email) || other.email == email));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthFormSuccess&&(identical(other.action, action) || other.action == action));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,email);
+    return Object.hash(runtimeType,action);
 }
 
 @override
 String toString() {
-    return 'AuthFormState.success(email: $email)';
+    return 'AuthFormState.success(action: $action)';
 }
 
 
@@ -289,7 +325,7 @@ abstract mixin class $AuthFormSuccessCopyWith<$Res> implements $AuthFormStateCop
   factory $AuthFormSuccessCopyWith(AuthFormSuccess value, $Res Function(AuthFormSuccess) _then) = _$AuthFormSuccessCopyWithImpl;
 @useResult
 $Res call({
- String email
+ AuthAction action
 });
 
 
@@ -306,10 +342,10 @@ class _$AuthFormSuccessCopyWithImpl<$Res>
 
 /// Create a copy of AuthFormState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? email = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? action = null,}) {
   return _then(AuthFormSuccess(
-null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
-as String,
+null == action ? _self.action : action // ignore: cast_nullable_to_non_nullable
+as AuthAction,
   ));
 }
 
