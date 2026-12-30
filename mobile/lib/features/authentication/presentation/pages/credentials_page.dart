@@ -46,19 +46,9 @@ class _CredentialsPageState extends State<CredentialsPage> {
         : cubit.login(_email.text, _password.text);
   }
 
-  void _onSuccess(BuildContext context, AuthFormState state) {
-    if (state case AuthFormSuccess(:final email)) {
-      _isRegister
-          ? context.go(AppRoutes.verifyEmail, extra: email)
-          : context.go(AppRoutes.discover);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<AuthFormCubit, AuthFormState>(
-      listenWhen: (_, next) => next is AuthFormSuccess,
-      listener: _onSuccess,
+    return BlocBuilder<AuthFormCubit, AuthFormState>(
       builder: (context, state) => AppPage(
         title: _isRegister ? 'Create your account' : 'Welcome back',
         actions: [
@@ -124,7 +114,7 @@ class _CredentialsPageState extends State<CredentialsPage> {
                 onPressed: () => context.go(AppRoutes.forgotPassword),
               ),
             ),
-          AuthFeedback(state: state),
+          AuthFeedback(state: state, inlineFields: const {'email', 'password'}),
         ],
       ),
     );

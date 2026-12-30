@@ -9,7 +9,7 @@ import '../../../../core/widgets/app_surfaces.dart';
 
 // TODO(legal): replace these drafts with counsel-reviewed policies.
 enum Policy {
-  privacy('privacy', 'Privacy', 'Privacy', [
+  privacy('privacy', 'Privacy', 'Privacy notice', [
     (
       'Approximate location',
       'Other owners see a general area or approximate distance. Your exact '
@@ -32,9 +32,9 @@ enum Policy {
   ]),
   terms('terms', 'Terms', 'Terms of use', [
     (
-      'Honest profiles',
-      'Share accurate information about yourself and your pets, and only '
-          'claim verification that has been completed.',
+      'Your account',
+      'Keep your login details private and give accurate information about '
+          'yourself and your pets.',
     ),
     (
       'No animal sales',
@@ -42,12 +42,28 @@ enum Policy {
           'allowed.',
     ),
     (
-      'Respectful conduct',
+      'Your decisions',
+      'You’re responsible for decisions about your pets and for following '
+          'local laws.',
+    ),
+  ]),
+  community('community_rules', 'Community rules', 'Community rules', [
+    (
+      'Honest profiles',
+      'Share accurate information and only claim verification that has been '
+          'completed.',
+    ),
+    (
+      'Respect other owners',
+      'Harassment, spam, and pressure to breed or meet aren’t allowed.',
+    ),
+    (
+      'Stay safe',
       'You can report, block, or unmatch anyone. Moderators review reports '
           'and may restrict accounts.',
     ),
   ]),
-  welfare('welfare', 'Animal welfare', 'Animal welfare principles', [
+  welfare('animal_welfare', 'Animal welfare', 'Animal welfare principles', [
     (
       'Welfare comes first',
       'Safety and eligibility checks run before any profile is ranked.',
@@ -78,6 +94,8 @@ enum Policy {
   final String linkLabel;
   final String title;
   final List<(String, String)> sections;
+
+  static const welcomeLinks = [privacy, terms, welfare];
 
   static Policy? fromId(String? id) =>
       values.where((policy) => policy.id == id).firstOrNull;

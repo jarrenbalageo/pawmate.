@@ -123,7 +123,7 @@ class WelcomePage extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.center,
           children: [
-            for (final policy in Policy.values)
+            for (final policy in Policy.welcomeLinks)
               TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.textSecondaryStrong,
@@ -132,7 +132,7 @@ class WelcomePage extends StatelessWidget {
                     decoration: TextDecoration.underline,
                   ),
                 ),
-                onPressed: () => context.go(AppRoutes.policy(policy.id)),
+                onPressed: () => context.push(AppRoutes.policy(policy.id)),
                 child: Text(policy.linkLabel),
               ),
           ],

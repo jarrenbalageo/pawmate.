@@ -20,13 +20,20 @@ class AppConfig {
     final environment = AppEnvironment.values.byName(env);
     return AppConfig(
       environment: environment,
-      apiBaseUrl: const String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: 'http://localhost:8000/api/v1',
-      ),
+      apiBaseUrl: const bool.hasEnvironment('API_BASE_URL')
+          ? const String.fromEnvironment('API_BASE_URL')
+          : _localApi,
       allowShellPreview:
           kDebugMode && environment == AppEnvironment.development,
     );
+  }
+
+  // The Android emulator reaches the host machine at 10.0.2.2.
+  static String get _localApi {
+    final host = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? '10.0.2.2'
+        : 'localhost';
+    return 'http://$host:8000/api/v1';
   }
 
   final AppEnvironment environment;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,9 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/accessibility/reduced_motion.dart';
 import '../../core/config/app_config.dart';
 import '../../core/widgets/app_state_views.dart';
+import '../../features/authentication/domain/entities/auth_user.dart';
 import '../../features/authentication/presentation/bloc/auth_form_cubit.dart';
+import '../../features/authentication/presentation/bloc/session_cubit.dart';
+import '../../features/authentication/presentation/bloc/session_state.dart';
+import '../../features/authentication/presentation/pages/consent_page.dart';
 import '../../features/authentication/presentation/pages/credentials_page.dart';
 import '../../features/authentication/presentation/pages/forgot_password_page.dart';
+import '../../features/authentication/presentation/pages/reset_password_page.dart';
+import '../../features/authentication/presentation/pages/session_pages.dart';
 import '../../features/authentication/presentation/pages/verify_email_page.dart';
 import '../../features/onboarding/presentation/pages/policy_page.dart';
 import '../../features/onboarding/presentation/pages/welcome_page.dart';
@@ -15,35 +23,82 @@ import '../theme/app_motion.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 
+bool _within(String path, String root) =>
+    path == root || path.startsWith('$root/');
+
+/// Decides where a user may be, given their session stage.
+String? guardRoute(SessionState session, String path, {required bool preview}) {
+  final inShell = AppTab.values.any((tab) => _within(path, tab.path));
+  final isPolicy = _within(path, AppRoutes.policies);
+  final isGuest = _within(path, AppRoutes.welcome);
+  const staged = {
+    AppRoutes.gate,
+    AppRoutes.verifyEmail,
+    AppRoutes.consent,
+    AppRoutes.accountReady,
+  };
+  if (!(inShell || isPolicy || isGuest || staged.contains(path))) {
+    return null; // Falls through to the not-found page.
+  }
+
+  String? only(String target) => path == target ? null : target;
+
+  switch (session) {
+    case SessionLoading() || SessionFailure():
+      return only(AppRoutes.gate);
+    case _ when isPolicy || (inShell && preview):
+      return null;
+    case SignedOut():
+      return isGuest ? null : AppRoutes.welcome;
+    case SignedIn(:final user):
+      if (!user.emailVerified) return only(AppRoutes.verifyEmail);
+      if (user.pendingConsents.isNotEmpty) return only(AppRoutes.consent);
+      return only(AppRoutes.accountReady);
+  }
+}
+
+class _StreamListenable extends ChangeNotifier {
+  _StreamListenable(Stream<Object?> stream) {
+    _subscription = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<Object?> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
 GoRouter buildRouter({
   required AppConfig config,
+  required SessionCubit session,
   required AuthFormCubit Function() createAuthCubit,
-  String initialLocation = AppRoutes.welcome,
+  String initialLocation = AppRoutes.gate,
 }) {
   Widget withAuth(Widget child) =>
       BlocProvider(create: (_) => createAuthCubit(), child: child);
 
   return GoRouter(
     initialLocation: initialLocation,
-    // TODO(api): replace the preview gate with a session-based guard.
-    redirect: (context, state) {
-      final path = state.uri.path;
-      if (path == '/') return AppRoutes.welcome;
-      final inShell = AppTab.values.any(
-        (tab) => path == tab.path || path.startsWith('${tab.path}/'),
-      );
-      return inShell && !config.allowShellPreview ? AppRoutes.welcome : null;
-    },
+    refreshListenable: _StreamListenable(session.stream),
+    redirect: (_, state) => guardRoute(
+      session.state,
+      state.uri.path,
+      preview: config.allowShellPreview,
+    ),
     errorBuilder: (context, state) => Scaffold(
       body: AppEmptyState(
         icon: Icons.explore_off_outlined,
         title: 'Page not found',
         message: 'This link may be broken or out of date.',
-        actionLabel: 'Go to welcome',
-        onAction: () => context.go(AppRoutes.welcome),
+        actionLabel: 'Go back',
+        onAction: () => context.go(AppRoutes.gate),
       ),
     ),
     routes: [
+      GoRoute(path: AppRoutes.gate, builder: (_, _) => const SessionGatePage()),
       GoRoute(
         path: AppRoutes.welcome,
         builder: (_, _) =>
@@ -61,25 +116,52 @@ GoRouter buildRouter({
               _route(
                 'forgot-password',
                 (_) => withAuth(const ForgotPasswordPage()),
+                routes: [
+                  _route(
+                    'reset',
+                    (state) => withAuth(
+                      ResetPasswordPage(email: state.extra! as String),
+                    ),
+                    redirect: (_, state) =>
+                        state.extra is String ? null : AppRoutes.forgotPassword,
+                  ),
+                ],
               ),
             ],
           ),
-          _route(
-            'verify-email',
-            (state) => withAuth(VerifyEmailPage(email: state.extra! as String)),
-            redirect: (_, state) =>
-                state.extra is String ? null : AppRoutes.login,
-          ),
-          _route(
-            'policies/:id',
-            (state) =>
-                PolicyPage(policy: Policy.fromId(state.pathParameters['id'])!),
-            redirect: (_, state) =>
-                Policy.fromId(state.pathParameters['id']) == null
-                ? AppRoutes.welcome
-                : null,
-          ),
         ],
+      ),
+      _route(
+        '${AppRoutes.policies}/:id',
+        (state) =>
+            PolicyPage(policy: Policy.fromId(state.pathParameters['id'])!),
+        redirect: (_, state) =>
+            Policy.fromId(state.pathParameters['id']) == null
+            ? AppRoutes.gate
+            : null,
+      ),
+      _route(
+        AppRoutes.verifyEmail,
+        (_) => withAuth(
+          _SignedInBuilder(builder: (u) => VerifyEmailPage(email: u.email)),
+        ),
+      ),
+      _route(
+        AppRoutes.consent,
+        (_) => withAuth(
+          _SignedInBuilder(
+            builder: (u) => ConsentPage(consents: u.pendingConsents),
+          ),
+        ),
+      ),
+      _route(
+        AppRoutes.accountReady,
+        (_) => _SignedInBuilder(
+          builder: (u) => AccountReadyPage(
+            email: u.email,
+            showShellPreview: config.allowShellPreview,
+          ),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(shell: shell),
@@ -97,6 +179,28 @@ GoRouter buildRouter({
       ),
     ],
   );
+}
+
+/// Keeps the last user on screen while a page animates out after logout.
+class _SignedInBuilder extends StatefulWidget {
+  const _SignedInBuilder({required this.builder});
+
+  final Widget Function(AuthUser user) builder;
+
+  @override
+  State<_SignedInBuilder> createState() => _SignedInBuilderState();
+}
+
+class _SignedInBuilderState extends State<_SignedInBuilder> {
+  AuthUser? _user;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<SessionCubit>().state;
+    if (state case SignedIn(:final user)) _user = user;
+    final user = _user;
+    return user == null ? const SizedBox.shrink() : widget.builder(user);
+  }
 }
 
 GoRoute _route(

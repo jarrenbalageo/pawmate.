@@ -2,7 +2,23 @@
 
 Responsible pet matching. The specs in `docs/` use the earlier working name PawGen.
 
-## Run
+## API
+Requires PHP 8.3+, Composer, and PostgreSQL 15+ with PostGIS.
+
+```sh
+createdb pawmate && createdb pawmate_test
+cd api
+composer install
+cp .env.example .env   # then set DB_USERNAME
+php artisan key:generate
+php artisan migrate
+php artisan serve
+php artisan test
+```
+
+Locally, verification and reset codes are written to `api/storage/logs/laravel.log`.
+
+## Mobile
 
 ```sh
 cd mobile
@@ -12,7 +28,8 @@ dart run build_runner build   # after changing Freezed classes
 ```
 
 Config: `--dart-define=APP_ENV=development|staging|production --dart-define=API_BASE_URL=https://host/api/v1`.
+The default API is `localhost:8000`, or `10.0.2.2:8000` on the Android emulator.
 
 In debug builds, the phone icon on the welcome screen opens the main tab preview.
 
-See `docs/decisions.md` for assumptions and open items.
+See `docs/api.md` for the API contract and `docs/decisions.md` for assumptions and open items.

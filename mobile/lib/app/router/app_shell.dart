@@ -87,8 +87,8 @@ class UnavailableTabPage extends StatelessWidget {
       icon: tab.icon,
       title: '${tab.label} isn’t built yet',
       message: 'This preview is only available in development builds.',
-      actionLabel: 'Back to welcome',
-      onAction: () => context.go(AppRoutes.welcome),
+      actionLabel: 'Leave preview',
+      onAction: () => context.go(AppRoutes.gate),
     ),
   );
 }

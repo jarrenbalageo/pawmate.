@@ -18,15 +18,16 @@ final class ServerFailure extends Failure {
 }
 
 final class ValidationFailure extends Failure {
-  const ValidationFailure(super.message, {this.fieldErrors = const {}});
+  const ValidationFailure(
+    super.message, {
+    this.code,
+    this.fieldErrors = const {},
+  });
 
+  final String? code;
   final Map<String, String> fieldErrors;
 }
 
 final class UnauthorizedFailure extends Failure {
   const UnauthorizedFailure(super.message);
-}
-
-final class UnavailableFailure extends Failure {
-  const UnavailableFailure(super.message);
 }
