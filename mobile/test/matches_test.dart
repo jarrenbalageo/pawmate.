@@ -42,7 +42,8 @@ void main() {
 
     await tapOn(tester, find.text('Like'));
     expect(find.text('You and Luna’s owner matched!'), findsOneWidget);
-    await tapOn(tester, find.text('View matches'));
+    await tapOn(tester, find.text('Keep discovering'));
+    await tapOn(tester, find.text('Matches'));
     expect(find.text('Luna & Bantay'), findsOneWidget);
 
     await tapOn(tester, find.text('Breeding'));
@@ -80,7 +81,8 @@ void main() {
     await open(tester, size: const Size(320, 568));
     await tapOn(tester, find.text('Pass'));
     await tapOn(tester, find.text('Like'));
-    await tapOn(tester, find.text('View matches'));
+    await tapOn(tester, find.text('Keep discovering'));
+    await tapOn(tester, find.text('Matches'));
     expect(find.text('Luna & Bantay'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

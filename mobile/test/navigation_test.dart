@@ -169,7 +169,7 @@ void main() {
     await tapOn(tester, tab(AppTab.matches));
     expect(find.text('No matches yet'), findsOneWidget);
     await tapOn(tester, tab(AppTab.messages));
-    expect(find.text('Messages is coming soon'), findsOneWidget);
+    expect(find.text('No messages'), findsOneWidget);
     await tapOn(tester, tab(AppTab.profile));
     expect(find.text('Sam'), findsOneWidget);
   });

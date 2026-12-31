@@ -17,12 +17,19 @@ import 'candidate_widgets.dart';
 typedef CandidateArgs = ({Candidate candidate, PetMode mode, String petName});
 
 class CandidatePage extends StatelessWidget {
-  const CandidatePage(this.args, {super.key, this.canSwipe = false, this.menu});
+  const CandidatePage(
+    this.args, {
+    super.key,
+    this.canSwipe = false,
+    this.menu,
+    this.action,
+  });
   final CandidateArgs args;
 
   /// Pops with the chosen action.
   final bool canSwipe;
   final Widget? menu;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +48,7 @@ class CandidatePage extends StatelessWidget {
               name: c.name,
               onAction: (a) => Navigator.of(context).pop(a),
             )
-          : null,
+          : action,
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),

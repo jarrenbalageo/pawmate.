@@ -12,7 +12,7 @@ import '../../../core/widgets/app_status.dart';
 import '../../pets/domain/pet.dart';
 import '../domain/pet_match.dart';
 
-/// Resolves to true when the user wants to see their matches.
+/// Resolves to true when the user wants to say hello.
 Future<bool> showMatchMoment(
   BuildContext context,
   PetMatch match, {
@@ -100,7 +100,7 @@ class _MatchMoment extends StatelessWidget {
                 message: 'A match is an introduction, not breeding clearance. Consult a veterinarian before any decision.',
               ),
             AppButton(
-              label: 'View matches',
+              label: 'Say hello',
               onPressed: () => Navigator.of(context).pop(true),
             ),
             AppButton(

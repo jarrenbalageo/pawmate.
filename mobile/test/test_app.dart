@@ -12,6 +12,7 @@ import 'package:pawmate/core/media/photo_picker.dart';
 import 'package:pawmate/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:pawmate/features/discovery/domain/discovery.dart';
 import 'package:pawmate/features/matches/domain/pet_match.dart';
+import 'package:pawmate/features/messaging/domain/messaging.dart';
 import 'package:pawmate/features/owner_profile/domain/owner_profile.dart';
 import 'package:pawmate/features/pets/domain/pet.dart';
 import 'package:pawmate/features/pets/domain/pet_catalog.dart';
@@ -231,6 +232,8 @@ Future<FakeAuthRepository> pumpApp(
   FakePetRepository? pets,
   FakeDiscoveryRepository? discovery,
   FakeMatchRepository? matches,
+  FakeMessagingRepository? messaging,
+  PushService push = const NoPushService(),
   bool onMyPets = false,
   Size size = const Size(390, 844),
   Key? boundary,
@@ -255,7 +258,12 @@ Future<FakeAuthRepository> pumpApp(
   await swap<PhotoPicker>(FakePicker());
   await swap<DiscoveryRepository>(discovery ?? FakeDiscoveryRepository());
   await swap<LocationSource>(FakeLocationSource());
-  await swap<MatchRepository>(matches ?? FakeMatchRepository());
+  final matchRepo = matches ?? FakeMatchRepository();
+  await swap<MatchRepository>(matchRepo);
+  await swap<MessagingRepository>(
+    (messaging ?? FakeMessagingRepository())..matchRepo = matchRepo,
+  );
+  await swap<PushService>(push);
   addTearDown(di.reset);
   await tester.pumpWidget(
     RepaintBoundary(
@@ -415,6 +423,107 @@ class FakeMatchRepository implements MatchRepository {
   @override
   Future<Result<void>> unmatch(String id) async {
     matches.removeWhere((m) => m.id == id);
+    return const Ok(null);
+  }
+}
+
+class FakeMessagingRepository implements MessagingRepository {
+  late FakeMatchRepository matchRepo;
+  final threads = <String, List<ChatMessage>>{}; // Newest first.
+  final alerts = <ActivityAlert>[];
+  final devices = <String>[];
+  final sentIds = <String>[];
+  Failure? nextFailure;
+  var pageSize = 30;
+
+  List<ChatMessage> thread(String id) => threads.putIfAbsent(id, () => []);
+
+  void receive(String id, String body) {
+    final t = thread(id);
+    t.insert(
+      0,
+      ChatMessage(
+        id: 'in${t.length}',
+        body: body,
+        mine: false,
+        sentAt: DateTime.now(),
+      ),
+    );
+  }
+
+  bool _gone(String id) => !matchRepo.matches.any((m) => m.id == id);
+  static const _notFound = ValidationFailure('Gone', code: 'not_found');
+
+  @override
+  Future<Result<ConversationPage>> conversations(int page) async => Ok((
+    conversations: [
+      for (final m in matchRepo.matches)
+        Conversation(match: m, lastMessage: thread(m.id).firstOrNull),
+    ],
+    hasMore: false,
+  ));
+
+  @override
+  Future<Result<MessagePage>> messages(String matchId, {String? before}) async {
+    if (_gone(matchId)) return const Err(_notFound);
+    final t = thread(matchId);
+    final start = before == null ? 0 : t.indexWhere((m) => m.id == before) + 1;
+    return Ok((
+      messages: t.skip(start).take(pageSize).toList(),
+      hasMore: t.length > start + pageSize,
+    ));
+  }
+
+  @override
+  Future<Result<ChatMessage>> send(
+    String matchId,
+    String body,
+    String clientId,
+  ) async {
+    sentIds.add(clientId);
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) return Err(failure);
+    final m = ChatMessage(
+      id: 'out${sentIds.length}',
+      clientId: clientId,
+      body: body,
+      mine: true,
+      sentAt: DateTime.now(),
+    );
+    thread(matchId).insert(0, m);
+    return Ok(m);
+  }
+
+  @override
+  Future<Result<void>> markRead(String matchId) async {
+    threads[matchId] = [
+      for (final m in thread(matchId))
+        m.mine ? m : m.copyWith(status: MessageStatus.read),
+    ];
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<Activity>> activity() async => Ok((
+    alerts: [...alerts],
+    unread: {
+      for (final e in threads.entries)
+        if (e.value.where((m) => !m.mine && m.status != MessageStatus.read)
+            case final unread when unread.isNotEmpty)
+          e.key: unread.length,
+    },
+  ));
+
+  @override
+  Future<Result<void>> dismissAlerts(List<String> ids) async {
+    alerts.removeWhere((a) => ids.contains(a.id));
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<void>> registerDevice(String token, String platform) async {
+    devices.add(token);
     return const Ok(null);
   }
 }

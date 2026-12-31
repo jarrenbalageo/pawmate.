@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "861735452653",
+    "project_id": "pawmate-7c52a",
+    "storage_bucket": "pawmate-7c52a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:861735452653:android:673810a82caf1f3d0571e4",
+        "android_client_info": {
+          "package_name": "com.pawmate.pawmate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0wW0zPap_G9tD9Xc_Zw8j8JWbSq_S90A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -21,6 +21,9 @@ import '../../features/discovery/presentation/candidate_page.dart';
 import '../../features/discovery/presentation/discover_page.dart';
 import '../../features/discovery/presentation/discovery_cubit.dart';
 import '../../features/matches/presentation/matches_page.dart';
+import '../../features/messaging/presentation/chat_cubit.dart';
+import '../../features/messaging/presentation/chat_page.dart';
+import '../../features/messaging/presentation/conversations_page.dart';
 import '../../features/onboarding/presentation/pages/policy_page.dart';
 import '../../features/onboarding/presentation/pages/welcome_page.dart';
 import '../../features/owner_profile/presentation/owner_profile_cubit.dart';
@@ -45,6 +48,7 @@ String? guardRoute(SessionState session, String path) {
       _within(path, AppRoutes.pets) ||
       _within(path, AppRoutes.candidates) ||
       _within(path, AppRoutes.matchDetails) ||
+      _within(path, AppRoutes.chats) ||
       path == AppRoutes.editProfile;
   final isPolicy = _within(path, AppRoutes.policies);
   final isGuest = _within(path, AppRoutes.welcome);
@@ -205,7 +209,18 @@ GoRouter buildRouter({
       ),
       _route(
         '${AppRoutes.matchDetails}/:id',
-        (state) => MatchDetailPage(matchId: state.pathParameters['id']!),
+        (state) => MatchDetailPage(
+          matchId: state.pathParameters['id']!,
+          fromChat: state.uri.queryParameters['from'] == 'chat',
+        ),
+      ),
+      _route(
+        '${AppRoutes.chats}/:id',
+        (state) => BlocProvider(
+          create: (_) =>
+              di<ChatCubit>(param1: state.pathParameters['id']!)..load(),
+          child: const ChatPage(),
+        ),
       ),
       _route(AppRoutes.newPet, (_) => editor()),
       _route(
@@ -236,7 +251,7 @@ GoRouter buildRouter({
                     AppTab.profile => _SignedInBuilder(
                       builder: (u) => ProfilePage(user: u),
                     ),
-                    _ => UnavailableTabPage(tab: tab),
+                    AppTab.messages => const ConversationsPage(),
                   },
                 ),
               ],

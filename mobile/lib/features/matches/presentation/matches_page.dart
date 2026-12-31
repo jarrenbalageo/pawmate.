@@ -15,6 +15,8 @@ import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../discovery/presentation/candidate_page.dart';
+import '../../messaging/presentation/inbox_cubit.dart';
+import '../../messaging/presentation/messaging_widgets.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/pet_labels.dart';
 import '../domain/pet_match.dart';
@@ -132,6 +134,9 @@ class _MatchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = match.candidate;
+    final unread = context.select(
+      (InboxCubit i) => i.state.unread[match.id] ?? 0,
+    );
     final date = MaterialLocalizations.of(context)
         .formatShortDate(match.matchedAt);
     return AppCard(
@@ -171,6 +176,7 @@ class _MatchTile extends StatelessWidget {
               ],
             ),
           ),
+          if (unread > 0) UnreadBadge(unread),
         ],
       ),
     );
@@ -178,8 +184,13 @@ class _MatchTile extends StatelessWidget {
 }
 
 class MatchDetailPage extends StatefulWidget {
-  const MatchDetailPage({super.key, required this.matchId});
+  const MatchDetailPage({
+    super.key,
+    required this.matchId,
+    this.fromChat = false,
+  });
   final String matchId;
+  final bool fromChat;
 
   @override
   State<MatchDetailPage> createState() => _MatchDetailPageState();
@@ -195,14 +206,12 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
     builder: (context, snapshot) => switch (snapshot.data) {
       Ok(value: final m) => CandidatePage(
         (candidate: m.candidate, mode: m.mode, petName: m.petName),
-        menu: PopupMenuButton<void>(
-          tooltip: 'More options',
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              onTap: () => _unmatch(m),
-              child: const Text('Unmatch'),
-            ),
-          ],
+        menu: UnmatchMenu(m),
+        action: AppButton(
+          label: 'Message',
+          onPressed: () => widget.fromChat && context.canPop()
+              ? context.pop()
+              : context.push(AppRoutes.chat(m.id)),
         ),
       ),
       final result => Scaffold(
@@ -226,22 +235,43 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
       ),
     },
   );
+}
 
-  Future<void> _unmatch(PetMatch m) async {
+class UnmatchMenu extends StatelessWidget {
+  const UnmatchMenu(this.match, {super.key, this.returnTo = AppRoutes.matches});
+  final PetMatch match;
+  final String returnTo;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<void>(
+    tooltip: 'More options',
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        onTap: () => _unmatch(context),
+        child: const Text('Unmatch'),
+      ),
+    ],
+  );
+
+  Future<void> _unmatch(BuildContext context) async {
+    final m = match;
+    final cubit = context.read<MatchesCubit>();
+    final inbox = context.read<InboxCubit>();
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final ok = await showAppConfirmDialog(
       context,
       title: 'Unmatch ${m.candidate.name}?',
       message:
-          'This ends the match for both of you, and ${m.candidate.name} won’t appear again for ${m.petName} in ${m.mode.label}.',
+          'This ends the match and closes the chat for both of you, and ${m.candidate.name} won’t appear again for ${m.petName} in ${m.mode.label}.',
       confirmLabel: 'Unmatch',
       destructive: true,
     );
     if (!ok) return;
-    switch (await _cubit.unmatch(m.id)) {
+    switch (await cubit.unmatch(m.id)) {
       case Ok():
-        router.go(AppRoutes.matches);
+        inbox.removed(m.id);
+        router.go(returnTo);
       case Err(:final failure):
         messenger.showSnackBar(SnackBar(content: Text(failure.summary!)));
     }

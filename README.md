@@ -32,4 +32,11 @@ dart run build_runner build   # after changing Freezed classes
 Config: `--dart-define=APP_ENV=development|staging|production --dart-define=API_BASE_URL=https://host/api/v1`.
 The default API is `localhost:8000`, or `10.0.2.2:8000` on the Android emulator.
 
+## Push notifications
+The app is connected to the Firebase project `pawmate-7c52a`. Its client config is in `mobile/lib/core/config/firebase_options.dart`, generated with `flutterfire configure`.
+
+For the API to send push, generate a private key under Project settings > Service accounts in the Firebase console and save it as `api/storage/app/private/fcm.json`, which git ignores. Set `FCM_CREDENTIALS` to use another path. Without the key, the app still shows in-app alerts.
+
+iOS also needs the Push Notifications capability in Xcode and an APNs key uploaded to Firebase.
+
 See `docs/api.md` for the API contract and `docs/decisions.md` for assumptions and open items.

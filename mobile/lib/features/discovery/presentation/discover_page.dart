@@ -59,12 +59,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
         listener: (context, s) async {
           final router = GoRouter.of(context);
           _cubit.clearMatch();
-          final view = await showMatchMoment(
+          final match = s.newMatch!;
+          final sayHello = await showMatchMoment(
             context,
-            s.newMatch!,
+            match,
             ownPhoto: s.pet?.photos.firstOrNull?.thumbnailUrl,
           );
-          if (view) router.go(AppRoutes.matches);
+          if (sayHello) router.push(AppRoutes.chat(match.id));
         },
       ),
     ],

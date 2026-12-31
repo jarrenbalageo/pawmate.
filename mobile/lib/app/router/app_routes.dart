@@ -20,7 +20,11 @@ abstract final class AppRoutes {
   static const profile = '/profile';
 
   static const matchDetails = '/match';
-  static String match(String id) => '$matchDetails/$id';
+  static String match(String id, {bool fromChat = false}) =>
+      '$matchDetails/$id${fromChat ? '?from=chat' : ''}';
+
+  static const chats = '/chat';
+  static String chat(String matchId) => '$chats/$matchId';
 
   static const candidates = '/candidates';
   static String candidate(String id) => '$candidates/$id';

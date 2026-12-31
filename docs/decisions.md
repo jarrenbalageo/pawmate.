@@ -6,9 +6,9 @@
 - Features with data use `data`, `domain`, and `presentation`. UI-only onboarding has only `presentation`.
 
 ## Status
-Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, discovery with filters and compatibility explanations, and swiping with mutual matching.
+Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, discovery with filters and compatibility explanations, swiping with mutual matching, messaging, and in-app and push notifications.
 
-Not built: Messages. Signed-in users land on Discover.
+Not built: reporting, blocking, account deletion, and admin. Signed-in users land on Discover.
 
 ## Assumptions
 - The product name is **Pawmate**, set in `AppBrand` (`lib/core/config/app_config.dart`) and the platform manifests.
@@ -51,14 +51,26 @@ Not built: Messages. Signed-in users land on Discover.
 - A swipe rechecks species, blocks, and eligibility, but ignores the viewer's own filters.
 - A match is hidden while the other pet is inactive or blocked, either side has the mode off, or the pair is no longer eligible. It returns when that changes.
 - Likes received stay hidden until they become a match.
-- "Say hello", unread counts, and notifications wait for messaging. Reporting waits for the safety phase.
+- Reporting waits for the safety phase.
 - Rerunning `DemoSeeder` makes about half the eligible demo pets like each real pet.
 
+### Messaging and notifications
+- Each match has one conversation, created with the first message. Messages are text only.
+- Ending or hiding a match closes the chat for both owners. Messages are kept for moderation.
+- The app polls every 4 seconds in an open chat and every 8 seconds elsewhere, and pauses in the background.
+- Unsent messages live only while the chat is open.
+- The owner who didn't complete the match gets an alert. A burst of unread messages produces one alert.
+- In-app alerts show once as a banner. There is no notification history or settings screen yet.
+- Push uses Firebase Cloud Messaging and never includes message text. It is sent after the response and stays off until configured.
+- In `APP_ENV=local`, demo owners send one automatic reply.
+
 ## TODO
+- Set up APNs for iOS push (see the README).
+- Move push to a queue, and consider WebSockets for chat, before launch.
 - Move photos to object storage and add a moderation workflow before launch.
 - Serve policy text from the server so the accepted version always matches what was shown.
 - Replace draft policy copy with counsel-reviewed text.
-- Decide retention for consents, reports, and audit logs when accounts are deleted.
+- Decide retention for messages, consents, reports, and audit logs when accounts are deleted.
 - Replace the interim logo and illustration, and add an app icon.
 - Dark theme, after the light theme is stable.
 

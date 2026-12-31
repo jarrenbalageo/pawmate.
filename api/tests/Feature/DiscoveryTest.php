@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Message;
 use App\Models\Pet;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -263,6 +265,103 @@ class DiscoveryTest extends TestCase
         $this->assertGreaterThan(0, $likes);
         $this->seed(DemoSeeder::class);
         $this->assertDatabaseCount('swipes', $likes);
+    }
+
+    private function matched(): array
+    {
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+        $this->swipe($a, $b);
+        $id = $this->swipe($b, $a)->json('data.match.id');
+
+        return [$a, $b, $id];
+    }
+
+    private function say(Pet $from, string $match, string $body = 'Hello', ?string $client = null)
+    {
+        Sanctum::actingAs($from->owner);
+
+        return $this->postJson(self::API."/conversations/{$match}/messages", ['body' => $body, 'client_id' => $client ?? (string) Str::uuid()]);
+    }
+
+    public function test_messaging_flow(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $url = self::API."/conversations/{$id}";
+        $this->getJson(self::API.'/conversations')->assertJsonPath('data.0.last_message', null);
+
+        Sanctum::actingAs($a->owner);
+        $this->getJson(self::API.'/notifications')->assertJsonPath('data.alerts.0.type', 'new_match');
+        $this->postJson(self::API.'/notifications/read')->assertNoContent();
+        $this->getJson(self::API.'/notifications')->assertJsonCount(0, 'data.alerts');
+
+        $client = (string) Str::uuid();
+        $first = $this->say($a, $id, 'One', $client)->assertCreated()->json('data.id');
+        $this->say($a, $id, 'One', $client)->assertOk()->assertJsonPath('data.id', $first);
+        $this->say($a, $id, 'Two')->assertCreated();
+        $this->say($a, $id, '   ')->assertUnprocessable();
+
+        Sanctum::actingAs($b->owner);
+        $this->getJson(self::API.'/notifications')->assertJsonCount(1, 'data.alerts')
+            ->assertJsonPath('data.alerts.0.type', 'new_message')->assertJsonPath("data.unread.{$id}", 2);
+        $this->getJson(self::API.'/conversations')->assertJsonPath('data.0.unread', 2)->assertJsonPath('data.0.last_message.body', 'Two');
+        $this->getJson("{$url}/messages")->assertJsonPath('data.0.body', 'Two')->assertJsonPath('data.1.client_id', null);
+        $this->getJson("{$url}/messages?before={$first}")->assertJsonCount(0, 'data');
+        $this->postJson("{$url}/read")->assertNoContent();
+        $this->getJson(self::API.'/notifications')->assertJsonCount(0, 'data.alerts')->assertJsonPath('data.unread', []);
+
+        Sanctum::actingAs($a->owner);
+        $this->getJson("{$url}/messages")->assertJsonPath('data.0.read', true);
+
+        Sanctum::actingAs($this->owner());
+        $this->getJson("{$url}/messages")->assertNotFound();
+        $this->postJson("{$url}/read")->assertNotFound();
+
+        DB::table('blocks')->insert(['id' => Str::uuid(), 'blocker_id' => $b->owner_id, 'blocked_id' => $a->owner_id]);
+        $this->say($a, $id)->assertNotFound();
+        $this->getJson(self::API.'/conversations')->assertJsonCount(0, 'data');
+    }
+
+    public function test_messages_paginate_backwards(): void
+    {
+        [$a, , $id] = $this->matched();
+        $this->say($a, $id, '0');
+        $conversation = DB::table('conversations')->value('id');
+        foreach (range(1, 34) as $i) {
+            Message::create(['conversation_id' => $conversation, 'sender_id' => $a->owner_id, 'body' => "$i"]);
+        }
+        $url = self::API."/conversations/{$id}/messages";
+        $page = $this->getJson($url)->assertJsonCount(30, 'data')->assertJsonPath('has_more', true)->assertJsonPath('data.0.body', '34');
+        $this->getJson($url.'?before='.$page->json('data.29.id'))->assertJsonCount(5, 'data')->assertJsonPath('has_more', false);
+    }
+
+    public function test_push_is_sent_and_tied_to_the_session(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($key, $pem);
+        $file = tempnam(sys_get_temp_dir(), 'fcm');
+        file_put_contents($file, json_encode(['project_id' => 'demo', 'client_email' => 'x@demo', 'private_key' => $pem]));
+        config(['pawmate.push.credentials' => $file]);
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(['access_token' => 't']), 'fcm.googleapis.com/*' => Http::response([], 404)]);
+
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+        $this->swipe($a, $b);
+        $this->app['auth']->forgetGuards();
+        $auth = ['Authorization' => 'Bearer '.$a->owner->createToken('t')->plainTextToken];
+        $this->postJson(self::API.'/device-tokens', ['token' => 'device', 'platform' => 'android'], $auth)->assertNoContent();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => '']);
+        $this->swipe($b, $a)->assertOk();
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'fcm.googleapis.com') && $r['message']['fid'] === 'device');
+        $this->assertDatabaseCount('device_tokens', 0);
+        unlink($file);
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson(self::API.'/device-tokens', ['token' => 'device', 'platform' => 'android'], $auth)->assertNoContent();
+        $this->postJson(self::API.'/auth/logout', [], $auth)->assertNoContent();
+        $this->assertDatabaseCount('device_tokens', 0);
     }
 
     public function test_demo_seeder_is_idempotent(): void

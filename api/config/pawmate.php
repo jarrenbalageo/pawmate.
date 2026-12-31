@@ -25,6 +25,9 @@ return [
         'max_candidates' => 500,
     ],
 
+    // Absolute path to a Firebase service account JSON. Defaults to storage/app/private/fcm.json.
+    'push' => ['credentials' => env('FCM_CREDENTIALS')],
+
     // Bumping a version makes every user accept that policy again.
     'policies' => [
         'required' => [

@@ -8,6 +8,9 @@ import '../core/media/private_image.dart';
 import '../features/authentication/presentation/bloc/session_cubit.dart';
 import '../features/authentication/presentation/bloc/session_state.dart';
 import '../features/matches/presentation/matches_cubit.dart';
+import '../features/messaging/domain/messaging.dart';
+import '../features/messaging/presentation/inbox_cubit.dart';
+import '../features/messaging/presentation/messaging_widgets.dart';
 import '../features/pets/presentation/bloc/pets_cubit.dart';
 import '../features/pets/presentation/widgets/pet_widgets.dart';
 import 'router/app_router.dart';
@@ -32,6 +35,7 @@ class _AppState extends State<App> {
   late final _session = widget.di<SessionCubit>();
   late final _pets = widget.di<PetsCubit>();
   late final _matches = widget.di<MatchesCubit>();
+  late final _inbox = widget.di<InboxCubit>();
   late final _images = widget.di<PrivateImageCache>();
   late final GoRouter _router = buildRouter(
     di: widget.di,
@@ -46,6 +50,7 @@ class _AppState extends State<App> {
 
   @override
   void dispose() {
+    _inbox.pause();
     _router.dispose();
     super.dispose();
   }
@@ -62,15 +67,18 @@ class _AppState extends State<App> {
       BlocProvider.value(value: _session),
       BlocProvider.value(value: _pets),
       BlocProvider.value(value: _matches),
+      BlocProvider.value(value: _inbox),
     ],
     child: BlocListener<SessionCubit, SessionState>(
       listenWhen: (a, b) => _ready(a) != _ready(b),
       listener: (_, state) {
         if (_ready(state)) {
           _pets.load();
+          _inbox.start();
         } else {
           _pets.reset();
           _matches.reset();
+          _inbox.reset();
           _images.clear();
         }
       },
@@ -81,7 +89,17 @@ class _AppState extends State<App> {
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           routerConfig: _router,
-          builder: (_, child) => PetsErrorListener(child: child!),
+          builder: (_, child) => BlocListener<InboxCubit, InboxState>(
+            listenWhen: (a, b) =>
+                a.alert != b.alert && b.alert?.kind == AlertKind.newMatch,
+            listener: (_, _) {
+              if (_matches.state.matches != null) _matches.load();
+            },
+            child: ActivityHost(
+              onOpen: (target) => _router.push(alertRoute(target)),
+              child: PetsErrorListener(child: child!),
+            ),
+          ),
         ),
       ),
     ),

@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsentController;
+use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DiscoveryController;
 use App\Http\Controllers\Api\MatchController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PetController;
 use App\Http\Controllers\Api\PetDetailsController;
 use App\Http\Controllers\Api\ProfileController;
@@ -73,6 +75,20 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 Route::get('matches', 'index');
                 Route::get('matches/{match}', 'show');
                 Route::post('matches/{match}/unmatch', 'unmatch');
+            });
+
+            Route::controller(ConversationController::class)->prefix('conversations')->whereUuid('match')->group(function () {
+                Route::get('/', 'index');
+                Route::get('{match}/messages', 'messages');
+                Route::post('{match}/messages', 'send')->middleware('throttle:messages');
+                Route::post('{match}/read', 'read');
+            });
+
+            Route::controller(NotificationController::class)->group(function () {
+                Route::get('notifications', 'index');
+                Route::post('notifications/read', 'read');
+                Route::post('device-tokens', 'storeDevice');
+                Route::delete('device-tokens', 'destroyDevice');
             });
 
             Route::controller(DiscoveryController::class)->group(function () {

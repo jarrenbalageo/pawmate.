@@ -100,10 +100,28 @@ Requires `account:consented`.
 - `match` is `{ id, mode, matched_at, pet: { id, name }, candidate }`. `POST /swipes` returns null unless the like is mutual.
 - Swipes are final. Repeating the same action is safe; a different one returns `already_swiped`.
 
+### Messaging and notifications
+Requires `account:consented`. Conversations are addressed by match id and return `not_found` once the match ends or is hidden.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/conversations?page=` | | 200 paginated matches, each with `last_message` and `unread`, most recent activity first |
+| GET | `/conversations/{match}/messages?before=` | | 200 `{ data, has_more }`, 30 messages, newest first |
+| POST | `/conversations/{match}/messages` | `body` (up to 2000 characters), `client_id` (UUID) | 201 `message`, or 200 when `client_id` was already used |
+| POST | `/conversations/{match}/read` | | 204 |
+| GET | `/notifications` | | 200 `{ alerts, unread }`, with `unread` mapping match ids to counts |
+| POST | `/notifications/read` | `ids?` | 204. Without `ids`, marks all read |
+| POST | `/device-tokens` | `token`, `platform` (`android` or `ios`) | 204 |
+| DELETE | `/device-tokens` | | 204, removes this session's device |
+
+- `message` is `{ id, client_id, body, mine, read, sent_at }`. `client_id` is null on received messages. `before` takes a message id.
+- Sending is limited to 30 messages a minute.
+- An alert is `{ id, type, match_id, title, body, created_at }`. `type` is `new_match` or `new_message`. Push notifications carry `type` and `match_id`.
+- `token` is the device's Firebase Installation ID. It belongs to the session that registered it and is removed on logout.
+
 ## Planned
 All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
 
-- **Messaging:** `GET /conversations`, `GET|POST /conversations/{conversation}/messages`, `POST /conversations/{conversation}/read`, `POST|DELETE /device-tokens`
 - **Records:** `POST /health-records/{record}/documents`, `POST /pets/{pet}/verification-requests`
 - **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `DELETE /me`, `POST /me/export`
 - **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`
