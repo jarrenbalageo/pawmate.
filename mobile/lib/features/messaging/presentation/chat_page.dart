@@ -11,10 +11,13 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/form_parts.dart';
+import '../../../core/widgets/app_surfaces.dart';
 import '../../matches/domain/pet_match.dart';
 import '../../matches/presentation/matches_page.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/pet_labels.dart';
+import '../../safety/domain/safety.dart';
+import '../../safety/presentation/safety_actions.dart';
 import '../domain/messaging.dart';
 import 'chat_cubit.dart';
 import 'messaging_widgets.dart';
@@ -238,6 +241,16 @@ class _Messages extends StatelessWidget {
                 m,
                 sender: match.candidate.ownerName,
                 showStatus: m.pending || i == newestOwn,
+                onReport: () => reportOwner(
+                  context,
+                  subject: (type: SubjectType.message, id: m.id),
+                  ownerName: match.candidate.ownerName,
+                  onBlocked: UnmatchMenu.leaveAfterBlock(
+                    context,
+                    match.id,
+                    AppRoutes.messages,
+                  ),
+                ),
               ),
             ],
           );
@@ -248,10 +261,44 @@ class _Messages extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble(this.message, {required this.sender, required this.showStatus});
+  const _Bubble(
+    this.message, {
+    required this.sender,
+    required this.showStatus,
+    required this.onReport,
+  });
+  final VoidCallback onReport;
   final ChatMessage message;
   final String sender;
   final bool showStatus;
+
+  Future<void> _actions(BuildContext context) async {
+    final report = await showAppSheet<bool>(
+      context,
+      title: 'Message from $sender',
+      child: Builder(
+        builder: (sheet) => Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('Copy'),
+              onTap: () => Navigator.of(sheet).pop(false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Report message'),
+              onTap: () => Navigator.of(sheet).pop(true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (report == true) {
+      onReport();
+    } else if (report == false) {
+      await Clipboard.setData(ClipboardData(text: message.body));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -274,6 +321,10 @@ class _Bubble extends StatelessWidget {
       if (showStatus) label,
     ].join(' · ');
 
+    final style = AppTypography.body.copyWith(
+      color: mine && !failed ? AppColors.surface : AppColors.textPrimary,
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Column(
@@ -288,41 +339,42 @@ class _Bubble extends StatelessWidget {
               alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
               child: Semantics(
                 label: mine ? 'You' : sender,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: failed
-                        ? AppColors.dangerSoft
-                        : mine
-                        ? AppColors.primary
-                        : AppColors.surface,
-                    border: mine && !failed
-                        ? null
-                        : Border.all(
-                            color: failed ? AppColors.danger : AppColors.border,
-                          ),
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(AppRadius.button),
-                      topRight: const Radius.circular(AppRadius.button),
-                      bottomLeft: Radius.circular(
-                        mine ? AppRadius.button : AppSpacing.xs,
-                      ),
-                      bottomRight: Radius.circular(
-                        mine ? AppSpacing.xs : AppRadius.button,
+                onLongPressHint: mine ? null : 'Copy or report',
+                child: GestureDetector(
+                  onLongPress: mine ? null : () => _actions(context),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: failed
+                          ? AppColors.dangerSoft
+                          : mine
+                          ? AppColors.primary
+                          : AppColors.surface,
+                      border: mine && !failed
+                          ? null
+                          : Border.all(
+                              color: failed
+                                  ? AppColors.danger
+                                  : AppColors.border,
+                            ),
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(AppRadius.button),
+                        topRight: const Radius.circular(AppRadius.button),
+                        bottomLeft: Radius.circular(
+                          mine ? AppRadius.button : AppSpacing.xs,
+                        ),
+                        bottomRight: Radius.circular(
+                          mine ? AppSpacing.xs : AppRadius.button,
+                        ),
                       ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: SelectableText(
-                      message.body,
-                      style: AppTypography.body.copyWith(
-                        color: mine && !failed
-                            ? AppColors.surface
-                            : AppColors.textPrimary,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
                       ),
+                      child: mine
+                          ? SelectableText(message.body, style: style)
+                          : Text(message.body, style: style),
                     ),
                   ),
                 ),

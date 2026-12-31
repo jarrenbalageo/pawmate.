@@ -11,6 +11,7 @@ import '../features/matches/matches_dependencies.dart';
 import '../features/messaging/messaging_dependencies.dart';
 import '../features/owner_profile/owner_profile_dependencies.dart';
 import '../features/pets/pets_dependencies.dart';
+import '../features/safety/safety_dependencies.dart';
 
 GetIt configureDependencies(AppConfig config, {GetIt? container}) {
   final di = container ?? GetIt.instance;
@@ -28,5 +29,6 @@ GetIt configureDependencies(AppConfig config, {GetIt? container}) {
   registerDiscoveryDependencies(di);
   registerMatchesDependencies(di);
   registerMessagingDependencies(di);
+  registerSafetyDependencies(di);
   return di;
 }

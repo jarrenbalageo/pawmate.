@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -36,7 +38,22 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
     required this._location,
     required this._onPetSaved,
     required this._onMatched,
-  }) : super(const DiscoveryState());
+    Stream<void>? blocksChanged,
+  }) : super(const DiscoveryState()) {
+    _blocks = blocksChanged?.listen((_) {
+      if (state.pet == null) return;
+      emit(state.copyWith(candidates: null));
+      load();
+    });
+  }
+
+  StreamSubscription<void>? _blocks;
+
+  @override
+  Future<void> close() {
+    _blocks?.cancel();
+    return super.close();
+  }
 
   final DiscoveryRepository _repository;
   final PetRepository _pets;

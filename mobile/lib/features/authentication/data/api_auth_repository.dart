@@ -85,6 +85,24 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Result<void>> exportData() => _api.post('/me/export', _ignore);
+
+  @override
+  Future<Result<void>> deleteAccount(String password) async {
+    final result = await _api.send<void>(
+      'DELETE',
+      '/me',
+      _ignore,
+      body: {'password': password},
+    );
+    if (result is Ok) {
+      await _tokens.clear();
+      _changes.add(null);
+    }
+    return result;
+  }
+
+  @override
   Future<Result<void>> requestPasswordReset({required String email}) =>
       _api.post('/auth/forgot-password', _ignore, body: {'email': email});
 

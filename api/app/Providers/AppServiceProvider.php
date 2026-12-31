@@ -24,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('messages', fn (Request $r) => Limit::perMinute(30)->by('messages:'.$r->user()->id));
 
+        RateLimiter::for('reports', fn (Request $r) => Limit::perHour(20)->by('reports:'.$r->user()->id));
+
         // Limits probing other owners' locations by moving around the map.
         RateLimiter::for('location', fn (Request $r) => Limit::perHour(20)->by('location:'.$r->user()->id));
 

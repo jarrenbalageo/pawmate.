@@ -35,6 +35,7 @@ import '../../features/pets/presentation/pages/health_record_page.dart';
 import '../../features/pets/presentation/pages/my_pets_page.dart';
 import '../../features/pets/presentation/pages/pet_detail_page.dart';
 import '../../features/pets/presentation/pages/pet_editor_page.dart';
+import '../../features/safety/presentation/blocked_accounts_page.dart';
 import '../theme/app_motion.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
@@ -50,7 +51,8 @@ String? guardRoute(SessionState session, String path) {
       _within(path, AppRoutes.candidates) ||
       _within(path, AppRoutes.matchDetails) ||
       _within(path, AppRoutes.chats) ||
-      path == AppRoutes.editProfile;
+      path == AppRoutes.editProfile ||
+      path == AppRoutes.blocked;
   final isPolicy = _within(path, AppRoutes.policies);
   final isGuest = _within(path, AppRoutes.welcome);
   const staged = {
@@ -223,6 +225,7 @@ GoRouter buildRouter({
           child: const ChatPage(),
         ),
       ),
+      _route(AppRoutes.blocked, (_) => const BlockedAccountsPage()),
       _route(AppRoutes.newPet, (_) => editor()),
       _route(
         '${AppRoutes.pets}/:id',

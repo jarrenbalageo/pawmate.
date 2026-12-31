@@ -6,9 +6,9 @@
 - Features with data use `data`, `domain`, and `presentation`. UI-only onboarding has only `presentation`.
 
 ## Status
-Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, health records with private documents and verification, discovery with filters and compatibility explanations, swiping with mutual matching, messaging, and in-app and push notifications.
+Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, health records with private documents and verification, discovery with filters and compatibility explanations, swiping with mutual matching, messaging, in-app and push notifications, reporting, blocking, data export, and account deletion.
 
-Not built: reporting, blocking, account deletion, and admin. Signed-in users land on Discover.
+Not built: admin dashboard. Signed-in users land on Discover.
 
 ## Assumptions
 - The product name is **Pawmate**, set in `AppBrand` (`lib/core/config/app_config.dart`) and the platform manifests.
@@ -48,9 +48,8 @@ Not built: reporting, blocking, account deletion, and admin. Signed-in users lan
 ### Matching
 - Swipes are final and there is no undo. Unmatched pairs stay out of each other's discovery for that mode.
 - A swipe rechecks species, blocks, and eligibility, but ignores the viewer's own filters.
-- A match is hidden while the other pet is inactive or blocked, either side has the mode off, or the pair is no longer eligible. It returns when that changes.
+- A match is hidden while the other pet is inactive, either side has the mode off, or the pair is no longer eligible. It returns when that changes.
 - Likes received stay hidden until they become a match.
-- Reporting waits for the safety phase.
 - Rerunning `DemoSeeder` makes about half the eligible demo pets like each real pet.
 
 ### Messaging and notifications
@@ -73,14 +72,22 @@ Not built: reporting, blocking, account deletion, and admin. Signed-in users lan
 - Withdrawing consent unshares records and cancels open reviews. Records and past decisions stay until the owner deletes them.
 - Until the admin dashboard exists, reviewers decide with `php artisan verification:review`. Every request, cancellation, and decision is written to `audit_logs`.
 
+### Safety and account
+- Blocking hides both owners from each other and permanently ends their matches. The blocked owner isn't told.
+- Reports keep a snapshot of the reported owner name, pet, and message, so evidence survives deletion. Abuse reports are marked urgent, but nobody is alerted yet.
+- Until the admin dashboard exists, moderators act with `php artisan reports:review`. Actions go to `moderation_actions` and `audit_logs`. Suspensions last until restored.
+- Account deletion is immediate and removes the profile, pets, files, consents, matches, and whole conversations. Reports, moderation actions, and audit logs are kept. This policy is provisional.
+- Data export is a JSON file sent by email. It includes only the owner's own messages and lists photos and documents without attaching them.
+
 ## TODO
+- Alert moderators to urgent reports, and define an escalation process for animal abuse.
 - Notify owners when a review is decided, and consider PDF documents.
 - Set up APNs for iOS push (see the README).
 - Move push to a queue, and consider WebSockets for chat, before launch.
 - Move photos and health documents to object storage and add a moderation workflow before launch.
 - Serve policy text from the server so the accepted version always matches what was shown.
 - Replace draft policy copy with counsel-reviewed text.
-- Decide retention for messages, consents, reports, and audit logs when accounts are deleted.
+- Confirm the account deletion retention policy with counsel, and add a deletion path for suspended accounts.
 - Replace the interim logo and illustration, and add an app icon.
 - Dark theme, after the light theme is stable.
 

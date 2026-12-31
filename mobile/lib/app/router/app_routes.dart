@@ -12,6 +12,7 @@ abstract final class AppRoutes {
   static const consent = '/consent';
   static const setupProfile = '/setup-profile';
   static const editProfile = '/edit-profile';
+  static const blocked = '/blocked';
 
   static const discover = '/discover';
   static const matches = '/matches';

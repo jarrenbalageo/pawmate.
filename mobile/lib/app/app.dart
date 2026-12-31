@@ -13,6 +13,7 @@ import '../features/messaging/presentation/inbox_cubit.dart';
 import '../features/messaging/presentation/messaging_widgets.dart';
 import '../features/pets/presentation/bloc/pets_cubit.dart';
 import '../features/pets/presentation/widgets/pet_widgets.dart';
+import '../features/safety/presentation/safety_cubit.dart';
 import 'router/app_router.dart';
 import 'router/app_routes.dart';
 import 'theme/app_theme.dart';
@@ -36,6 +37,7 @@ class _AppState extends State<App> {
   late final _pets = widget.di<PetsCubit>();
   late final _matches = widget.di<MatchesCubit>();
   late final _inbox = widget.di<InboxCubit>();
+  late final _safety = widget.di<SafetyCubit>();
   late final _images = widget.di<PrivateImageCache>();
   late final GoRouter _router = buildRouter(
     di: widget.di,
@@ -68,6 +70,7 @@ class _AppState extends State<App> {
       BlocProvider.value(value: _pets),
       BlocProvider.value(value: _matches),
       BlocProvider.value(value: _inbox),
+      BlocProvider.value(value: _safety),
     ],
     child: BlocListener<SessionCubit, SessionState>(
       listenWhen: (a, b) => _ready(a) != _ready(b),
@@ -79,6 +82,7 @@ class _AppState extends State<App> {
           _pets.reset();
           _matches.reset();
           _inbox.reset();
+          _safety.reset();
           _images.clear();
         }
       },
@@ -97,7 +101,17 @@ class _AppState extends State<App> {
             },
             child: ActivityHost(
               onOpen: (target) => _router.push(alertRoute(target)),
-              child: PetsErrorListener(child: child!),
+              child: BlocListener<SafetyCubit, SafetyState>(
+                listenWhen: (a, b) => b.revision > a.revision,
+                listener: (_, _) {
+                  if (_matches.state.matches != null) _matches.load();
+                  _inbox.refresh();
+                  if (_inbox.state.conversations != null) {
+                    _inbox.load(quiet: true);
+                  }
+                },
+                child: PetsErrorListener(child: child!),
+              ),
             ),
           ),
         ),

@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
@@ -11,6 +13,8 @@ import '../../../core/widgets/form_parts.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/pet_labels.dart';
 import '../../pets/presentation/widgets/pet_widgets.dart';
+import '../../safety/domain/safety.dart';
+import '../../safety/presentation/safety_actions.dart';
 import '../domain/discovery.dart';
 import 'candidate_widgets.dart';
 
@@ -42,7 +46,16 @@ class CandidatePage extends StatelessWidget {
     };
 
     return AppPage(
-      appBarActions: menu == null ? null : [menu!],
+      appBarActions: [
+        menu ??
+            SafetyMenu(
+              subject: (type: SubjectType.pet, id: c.id),
+              ownerName: c.ownerName,
+              onBlocked: () {
+                if (context.mounted) context.go(AppRoutes.discover);
+              },
+            ),
+      ],
       bottomBar: canSwipe
           ? SwipeButtons(
               name: c.name,

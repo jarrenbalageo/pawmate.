@@ -11,12 +11,13 @@ import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
 import '../../authentication/domain/entities/auth_user.dart';
 import '../../authentication/presentation/bloc/session_cubit.dart';
+import '../../authentication/presentation/widgets/account_controls.dart';
 import '../../authentication/presentation/widgets/logout_button.dart';
 import '../../onboarding/presentation/pages/policy_page.dart';
 import '../../pets/presentation/bloc/pets_cubit.dart';
 import '../domain/owner_profile.dart';
 
-// TODO(settings): notifications, blocked accounts, and account deletion.
+// TODO(settings): notification preferences.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key, required this.user});
 
@@ -99,6 +100,13 @@ class ProfilePage extends StatelessWidget {
                     ),
                     if (user.healthConsent != null)
                       _HealthConsentSwitch(granted: user.healthConsentGranted),
+                    ListTile(
+                      leading: const Icon(Icons.block_rounded),
+                      title: const Text('Blocked accounts'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push(AppRoutes.blocked),
+                    ),
+                    ExportDataTile(email: user.email),
                   ],
                 ),
               ),
@@ -118,6 +126,7 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               const LogoutButton(),
+              const DeleteAccountButton(),
             ],
           ),
         ),

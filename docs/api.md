@@ -34,7 +34,7 @@ Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Autho
 - Tokens expire after 30 days.
 - Consent types: `terms`, `privacy`, `community_rules`, `animal_welfare` (required) and `health_records` (optional).
 
-Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `document_limit`, `document_required`, `verification_exists`, `pet_not_discoverable`, `candidate_unavailable`, `already_swiped`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
+Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `document_limit`, `document_required`, `verification_exists`, `pet_not_discoverable`, `candidate_unavailable`, `already_swiped`, `incorrect_password`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
 
 ### Owner and pets
 These require a verified email and current consents (`account:consented`). Every pet route is owner-only.
@@ -135,8 +135,24 @@ Requires `account:consented`. Conversations are addressed by match id and return
 - An alert is `{ id, type, match_id, title, body, created_at }`. `type` is `new_match` or `new_message`. Push notifications carry `type` and `match_id`.
 - `token` is the device's Firebase Installation ID. It belongs to the session that registered it and is removed on logout.
 
+### Safety and account
+Reporting and blocking require `account:consented`. `subject_type` and `subject_id` name what the user is looking at, and the server finds the owner behind it.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | `/reports` | `subject_type` (`pet`, `match`, `message`), `subject_id`, `reason`, `details?`, `block?` | 201 `{ id, status }`, or 200 when one is already open |
+| GET | `/blocks?page=` | | 200 paginated `{ id, display_name, blocked_at }` |
+| POST | `/blocks` | `subject_type` (`pet`, `match`), `subject_id` | 201 block, or 200 when already blocked |
+| DELETE | `/blocks/{block}` | | 204 |
+| POST | `/me/export` | | 204, emails a JSON file. Requires `account:verified` |
+| DELETE | `/me` | `password` | 204. Works before verification or consent |
+
+- `reason` is `animal_abuse`, `harassment`, `scam`, `fake_profile`, `inappropriate`, `spam`, or `other`. `animal_abuse` is urgent. Reports are limited to 20 an hour.
+- Only visible pets, the user's own matches, and messages they received can be reported.
+- Blocking ends every match between the two owners. Unblocking doesn't restore them.
+- Moderators act with `php artisan reports:review` (see the README).
+
 ## Planned
 All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
 
-- **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `DELETE /me`, `POST /me/export`
 - **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`

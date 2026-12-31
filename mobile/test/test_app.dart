@@ -18,6 +18,8 @@ import 'package:pawmate/features/pets/domain/pet.dart';
 import 'package:pawmate/features/pets/domain/pet_catalog.dart';
 import 'package:pawmate/features/pets/domain/pet_repository.dart';
 
+import 'package:pawmate/features/safety/domain/safety.dart';
+
 import 'fake_auth_repository.dart';
 
 class FakePicker implements PhotoPicker {
@@ -282,6 +284,7 @@ Future<FakeAuthRepository> pumpApp(
   FakeDiscoveryRepository? discovery,
   FakeMatchRepository? matches,
   FakeMessagingRepository? messaging,
+  FakeSafetyRepository? safety,
   PushService push = const NoPushService(),
   bool onMyPets = false,
   Size size = const Size(390, 844),
@@ -313,6 +316,7 @@ Future<FakeAuthRepository> pumpApp(
     (messaging ?? FakeMessagingRepository())..matchRepo = matchRepo,
   );
   await swap<PushService>(push);
+  await swap<SafetyRepository>(safety ?? FakeSafetyRepository());
   addTearDown(di.reset);
   await tester.pumpWidget(
     RepaintBoundary(
@@ -575,4 +579,41 @@ class FakeMessagingRepository implements MessagingRepository {
     devices.add(token);
     return const Ok(null);
   }
+}
+
+class FakeSafetyRepository implements SafetyRepository {
+  final reports = <ReportDraft>[];
+  final blocked = <SafetySubject>[];
+  final accounts = <BlockedAccount>[];
+  Failure? nextFailure;
+
+  /// Mirrors the server hiding the blocked owner.
+  VoidCallback? onBlock;
+
+  Future<Result<T>> _run<T>(T Function() body) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    return failure == null ? Ok(body()) : Err(failure);
+  }
+
+  void _block(SafetySubject s) {
+    blocked.add(s);
+    accounts.add((id: s.id, name: 'Ana', blockedAt: DateTime(2026, 12)));
+    onBlock?.call();
+  }
+
+  @override
+  Future<Result<void>> report(ReportDraft draft) => _run(() {
+    reports.add(draft);
+    if (draft.block) _block(draft.subject);
+  });
+  @override
+  Future<Result<void>> block(SafetySubject subject) =>
+      _run(() => _block(subject));
+  @override
+  Future<Result<BlockPage>> blocks(int page) =>
+      _run(() => (accounts: [...accounts], hasMore: false));
+  @override
+  Future<Result<void>> unblock(String id) =>
+      _run(() => accounts.removeWhere((a) => a.id == id));
 }

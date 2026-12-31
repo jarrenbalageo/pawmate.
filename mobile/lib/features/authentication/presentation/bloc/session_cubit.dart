@@ -49,6 +49,12 @@ class SessionCubit extends Cubit<SessionState> {
     return result.fold((f) => f, (_) => null);
   }
 
+  Future<Failure?> exportData() async =>
+      (await _repository.exportData()).fold((f) => f, (_) => null);
+
+  Future<Failure?> deleteAccount(String password) async =>
+      (await _repository.deleteAccount(password)).fold((f) => f, (_) => null);
+
   static SessionState _stateFor(AuthUser? user) => user == null
       ? const SessionState.signedOut()
       : SessionState.signedIn(user);

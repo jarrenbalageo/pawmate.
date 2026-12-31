@@ -72,6 +72,7 @@ class DemoSeeder extends Seeder
         }
 
         $this->owner('Reviewer', false)->forceFill(['role' => 'reviewer'])->save();
+        $this->owner('Moderator', false)->forceFill(['role' => 'moderator'])->save();
 
         $this->likeRealPets($discovery, $matching);
     }
