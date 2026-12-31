@@ -6,6 +6,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/media/private_image.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
+import '../../matches/domain/pet_match.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/pet_labels.dart';
 import '../domain/discovery.dart';
@@ -80,59 +81,112 @@ class CandidateCard extends StatelessWidget {
     return AppCard(
       padding: EdgeInsets.zero,
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AspectRatio(
-            aspectRatio: 4 / 3,
-            child: PrivateImage(
-              path: c.photos.firstOrNull?.url,
-              label: 'Photo of ${c.name}',
-              fallback: Icons.pets_outlined,
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: PrivateImage(
+                path: c.photos.firstOrNull?.url,
+                label: 'Photo of ${c.name}',
+                fallback: Icons.pets_outlined,
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.sm,
-              children: [
-                Text(c.name, style: AppTypography.h2),
-                Text(
-                  '${c.summary}\n${c.place}',
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                Text(
-                  c.bio,
-                  style: AppTypography.body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Wrap(
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.65),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
                   children: [
-                    FitChip(c.fit),
-                    if (mode == PetMode.breeding)
-                      AppStatusChip(
-                        label: switch (records) {
-                          0 => 'No records shared',
-                          1 => '1 record shared',
-                          _ => '$records records shared',
-                        },
-                        icon: Icons.medical_information_outlined,
+                    Row(
+                      children: [
+                        Expanded(child: Text(c.name, style: AppTypography.h2)),
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          semanticLabel: 'View details',
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '${c.summary}\n${c.place}',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                    for (final t in tags.take(3))
-                      AppStatusChip(label: t, tone: mode.tone, icon: mode.icon),
+                    ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        FitChip(c.fit),
+                        if (mode == PetMode.breeding)
+                          AppStatusChip(
+                            label: switch (records) {
+                              0 => 'No records shared',
+                              1 => '1 record shared',
+                              _ => '$records records shared',
+                            },
+                            icon: Icons.medical_information_outlined,
+                          ),
+                        for (final t in tags.take(2))
+                          AppStatusChip(
+                            label: t,
+                            tone: mode.tone,
+                            icon: mode.icon,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class SwipeButtons extends StatelessWidget {
+  const SwipeButtons({super.key, required this.name, required this.onAction});
+  final String name;
+  final ValueChanged<SwipeAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(SwipeAction action, Widget child) => Expanded(
+      child: Semantics(
+        label: '${action == SwipeAction.like ? 'Like' : 'Pass on'} $name',
+        button: true,
+        excludeSemantics: true,
+        onTap: () => onAction(action),
+        child: child,
+      ),
+    );
+    const padding = EdgeInsets.symmetric(horizontal: AppSpacing.sm);
+    return Row(
+      spacing: AppSpacing.md,
+      children: [
+        button(
+          SwipeAction.pass,
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(padding: padding),
+            onPressed: () => onAction(SwipeAction.pass),
+            icon: const Icon(Icons.close_rounded),
+            label: const Text('Pass'),
+          ),
+        ),
+        button(
+          SwipeAction.like,
+          FilledButton.icon(
+            style: FilledButton.styleFrom(padding: padding),
+            onPressed: () => onAction(SwipeAction.like),
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Like'),
+          ),
+        ),
+      ],
     );
   }
 }

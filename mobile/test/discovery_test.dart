@@ -21,7 +21,6 @@ Future<void> openDiscover(
     discovery: repo,
     size: size,
   );
-  await tapOn(tester, find.text('Discover'));
 }
 
 void main() {
@@ -130,6 +129,7 @@ void main() {
     ]);
     await pumpApp(
       tester,
+      onMyPets: true,
       repo: FakeAuthRepository(user: testUser),
       pets: pets,
     );
@@ -154,14 +154,6 @@ void main() {
     );
     await tapOn(tester, find.byTooltip('Filters'));
     await tapOn(tester, find.text('Clear filters'));
-    await tester.scrollUntilVisible(
-      find.text('Luna'),
-      200,
-      scrollable: find.descendant(
-        of: find.byType(CustomScrollView),
-        matching: find.byType(Scrollable),
-      ),
-    );
     await tapOn(tester, find.text('Luna'));
     expect(tester.takeException(), isNull);
   });

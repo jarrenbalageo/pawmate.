@@ -11,6 +11,8 @@ import 'package:pawmate/core/errors/result.dart';
 import 'package:pawmate/core/media/photo_picker.dart';
 import 'package:pawmate/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:pawmate/features/discovery/domain/discovery.dart';
+import 'package:pawmate/features/matches/domain/pet_match.dart';
+import 'package:pawmate/features/messaging/domain/messaging.dart';
 import 'package:pawmate/features/owner_profile/domain/owner_profile.dart';
 import 'package:pawmate/features/pets/domain/pet.dart';
 import 'package:pawmate/features/pets/domain/pet_catalog.dart';
@@ -215,6 +217,55 @@ class FakePetRepository implements PetRepository {
           ],
         ),
       );
+  Future<Result<Pet>> _record(
+    String recordId,
+    HealthRecord Function(HealthRecord) f,
+  ) => _change(
+    pets.values
+        .firstWhere((p) => p.healthRecords.any((r) => r.id == recordId))
+        .id,
+    (p) => p.copyWith(
+      healthRecords: [
+        for (final r in p.healthRecords) r.id == recordId ? f(r) : r,
+      ],
+    ),
+  );
+
+  HealthRecord _reset(HealthRecord r) => r.copyWith(
+    verification: 'not_submitted',
+    review: null,
+    source: r.documents.isEmpty ? 'owner_provided' : 'document_uploaded',
+  );
+
+  @override
+  Future<Result<Pet>> updateHealthRecord(HealthRecord record) => _record(
+    record.id,
+    (r) => _reset(r.copyWith(type: record.type, name: record.name)),
+  );
+  @override
+  Future<Result<Pet>> addRecordDocument(String recordId, Uint8List bytes) =>
+      _record(
+        recordId,
+        (r) => _reset(
+          r.copyWith(
+            documents: [...r.documents, (id: 'd${_seq++}', url: '/d')],
+          ),
+        ),
+      );
+  @override
+  Future<Result<Pet>> removeRecordDocument(String recordId, String docId) =>
+      _record(
+        recordId,
+        (r) => _reset(
+          r.copyWith(
+            documents: r.documents.where((d) => d.id != docId).toList(),
+          ),
+        ),
+      );
+  @override
+  Future<Result<Pet>> requestVerification(String id, String recordId) =>
+      _record(recordId, (r) => r.copyWith(verification: 'submitted'));
+
   @override
   Future<Result<Pet>> removeHealthRecord(String id, String recordId) => _change(
     id,
@@ -229,6 +280,10 @@ Future<FakeAuthRepository> pumpApp(
   FakeAuthRepository? repo,
   FakePetRepository? pets,
   FakeDiscoveryRepository? discovery,
+  FakeMatchRepository? matches,
+  FakeMessagingRepository? messaging,
+  PushService push = const NoPushService(),
+  bool onMyPets = false,
   Size size = const Size(390, 844),
   Key? boundary,
 }) async {
@@ -252,6 +307,12 @@ Future<FakeAuthRepository> pumpApp(
   await swap<PhotoPicker>(FakePicker());
   await swap<DiscoveryRepository>(discovery ?? FakeDiscoveryRepository());
   await swap<LocationSource>(FakeLocationSource());
+  final matchRepo = matches ?? FakeMatchRepository();
+  await swap<MatchRepository>(matchRepo);
+  await swap<MessagingRepository>(
+    (messaging ?? FakeMessagingRepository())..matchRepo = matchRepo,
+  );
+  await swap<PushService>(push);
   addTearDown(di.reset);
   await tester.pumpWidget(
     RepaintBoundary(
@@ -260,6 +321,7 @@ Future<FakeAuthRepository> pumpApp(
     ),
   );
   await tester.pumpAndSettle();
+  if (onMyPets) await tapOn(tester, find.text('My Pets'));
   return auth;
 }
 
@@ -357,5 +419,160 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   Future<Result<Pet>> saveLocation(String petId, Coordinates at) async {
     located = at;
     return Ok(completePet.copyWith(hasLocation: true));
+  }
+}
+
+PetMatch testMatch([Candidate c = testCandidate]) => PetMatch(
+  id: 'm-${c.id}',
+  mode: PetMode.playdate,
+  matchedAt: DateTime(2026, 12, 30),
+  petId: 'p1',
+  petName: 'Bantay',
+  candidate: c,
+);
+
+class FakeMatchRepository implements MatchRepository {
+  FakeMatchRepository({this.likedBy = const {}, List<PetMatch>? matches})
+    : matches = [...?matches];
+
+  final Set<String> likedBy;
+  final List<PetMatch> matches;
+  final swipes = <String, SwipeAction>{};
+  Failure? nextFailure;
+
+  @override
+  Future<Result<PetMatch?>> swipe(
+    String petId,
+    String targetId,
+    PetMode mode,
+    SwipeAction action,
+  ) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) return Err(failure);
+    swipes[targetId] = action;
+    if (action == SwipeAction.pass || !likedBy.contains(targetId)) {
+      return const Ok(null);
+    }
+    final m = testMatch();
+    matches.add(m);
+    return Ok(m);
+  }
+
+  @override
+  Future<Result<MatchPage>> list(PetMode? mode, int page) async => Ok((
+    matches: matches.where((m) => mode == null || m.mode == mode).toList(),
+    hasMore: false,
+  ));
+
+  @override
+  Future<Result<PetMatch>> get(String id) async =>
+      Ok(matches.firstWhere((m) => m.id == id));
+
+  @override
+  Future<Result<void>> unmatch(String id) async {
+    matches.removeWhere((m) => m.id == id);
+    return const Ok(null);
+  }
+}
+
+class FakeMessagingRepository implements MessagingRepository {
+  late FakeMatchRepository matchRepo;
+  final threads = <String, List<ChatMessage>>{}; // Newest first.
+  final alerts = <ActivityAlert>[];
+  final devices = <String>[];
+  final sentIds = <String>[];
+  Failure? nextFailure;
+  var pageSize = 30;
+
+  List<ChatMessage> thread(String id) => threads.putIfAbsent(id, () => []);
+
+  void receive(String id, String body) {
+    final t = thread(id);
+    t.insert(
+      0,
+      ChatMessage(
+        id: 'in${t.length}',
+        body: body,
+        mine: false,
+        sentAt: DateTime.now(),
+      ),
+    );
+  }
+
+  bool _gone(String id) => !matchRepo.matches.any((m) => m.id == id);
+  static const _notFound = ValidationFailure('Gone', code: 'not_found');
+
+  @override
+  Future<Result<ConversationPage>> conversations(int page) async => Ok((
+    conversations: [
+      for (final m in matchRepo.matches)
+        Conversation(match: m, lastMessage: thread(m.id).firstOrNull),
+    ],
+    hasMore: false,
+  ));
+
+  @override
+  Future<Result<MessagePage>> messages(String matchId, {String? before}) async {
+    if (_gone(matchId)) return const Err(_notFound);
+    final t = thread(matchId);
+    final start = before == null ? 0 : t.indexWhere((m) => m.id == before) + 1;
+    return Ok((
+      messages: t.skip(start).take(pageSize).toList(),
+      hasMore: t.length > start + pageSize,
+    ));
+  }
+
+  @override
+  Future<Result<ChatMessage>> send(
+    String matchId,
+    String body,
+    String clientId,
+  ) async {
+    sentIds.add(clientId);
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) return Err(failure);
+    final m = ChatMessage(
+      id: 'out${sentIds.length}',
+      clientId: clientId,
+      body: body,
+      mine: true,
+      sentAt: DateTime.now(),
+    );
+    thread(matchId).insert(0, m);
+    return Ok(m);
+  }
+
+  @override
+  Future<Result<void>> markRead(String matchId) async {
+    threads[matchId] = [
+      for (final m in thread(matchId))
+        m.mine ? m : m.copyWith(status: MessageStatus.read),
+    ];
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<Activity>> activity() async => Ok((
+    alerts: [...alerts],
+    unread: {
+      for (final e in threads.entries)
+        if (e.value.where((m) => !m.mine && m.status != MessageStatus.read)
+            case final unread when unread.isNotEmpty)
+          e.key: unread.length,
+    },
+  ));
+
+  @override
+  Future<Result<void>> dismissAlerts(List<String> ids) async {
+    alerts.removeWhere((a) => ids.contains(a.id));
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<void>> registerDevice(String token, String platform) async {
+    devices.add(token);
+    return const Ok(null);
   }
 }

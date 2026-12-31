@@ -20,6 +20,10 @@ import '../../features/authentication/presentation/pages/verify_email_page.dart'
 import '../../features/discovery/presentation/candidate_page.dart';
 import '../../features/discovery/presentation/discover_page.dart';
 import '../../features/discovery/presentation/discovery_cubit.dart';
+import '../../features/matches/presentation/matches_page.dart';
+import '../../features/messaging/presentation/chat_cubit.dart';
+import '../../features/messaging/presentation/chat_page.dart';
+import '../../features/messaging/presentation/conversations_page.dart';
 import '../../features/onboarding/presentation/pages/policy_page.dart';
 import '../../features/onboarding/presentation/pages/welcome_page.dart';
 import '../../features/owner_profile/presentation/owner_profile_cubit.dart';
@@ -27,6 +31,7 @@ import '../../features/owner_profile/presentation/owner_profile_form_page.dart';
 import '../../features/owner_profile/presentation/profile_page.dart';
 import '../../features/pets/pets_dependencies.dart';
 import '../../features/pets/presentation/bloc/pet_editor_cubit.dart';
+import '../../features/pets/presentation/pages/health_record_page.dart';
 import '../../features/pets/presentation/pages/my_pets_page.dart';
 import '../../features/pets/presentation/pages/pet_detail_page.dart';
 import '../../features/pets/presentation/pages/pet_editor_page.dart';
@@ -43,6 +48,8 @@ String? guardRoute(SessionState session, String path) {
       AppTab.values.any((tab) => _within(path, tab.path)) ||
       _within(path, AppRoutes.pets) ||
       _within(path, AppRoutes.candidates) ||
+      _within(path, AppRoutes.matchDetails) ||
+      _within(path, AppRoutes.chats) ||
       path == AppRoutes.editProfile;
   final isPolicy = _within(path, AppRoutes.policies);
   final isGuest = _within(path, AppRoutes.welcome);
@@ -70,7 +77,9 @@ String? guardRoute(SessionState session, String path) {
       if (user.pendingConsents.isNotEmpty) return only(AppRoutes.consent);
       if (user.profile == null) return only(AppRoutes.setupProfile);
       // The setup page leaves on its own once the photo upload finishes.
-      return inApp || path == AppRoutes.setupProfile ? null : AppRoutes.myPets;
+      return inApp || path == AppRoutes.setupProfile
+          ? null
+          : AppRoutes.discover;
   }
 }
 
@@ -194,15 +203,37 @@ GoRouter buildRouter({
       ),
       _route(
         '${AppRoutes.candidates}/:id',
-        (state) => CandidatePage(state.extra! as CandidateArgs),
+        (state) => CandidatePage(state.extra! as CandidateArgs, canSwipe: true),
         // Candidate data travels in memory, so a restored link starts over.
         redirect: (_, state) =>
             state.extra is CandidateArgs ? null : AppRoutes.discover,
+      ),
+      _route(
+        '${AppRoutes.matchDetails}/:id',
+        (state) => MatchDetailPage(
+          matchId: state.pathParameters['id']!,
+          fromChat: state.uri.queryParameters['from'] == 'chat',
+        ),
+      ),
+      _route(
+        '${AppRoutes.chats}/:id',
+        (state) => BlocProvider(
+          create: (_) =>
+              di<ChatCubit>(param1: state.pathParameters['id']!)..load(),
+          child: const ChatPage(),
+        ),
       ),
       _route(AppRoutes.newPet, (_) => editor()),
       _route(
         '${AppRoutes.pets}/:id',
         (state) => PetDetailPage(petId: state.pathParameters['id']!),
+      ),
+      _route(
+        '${AppRoutes.pets}/:id/records/:record',
+        (state) => HealthRecordPage(
+          petId: state.pathParameters['id']!,
+          recordId: state.pathParameters['record']!,
+        ),
       ),
       _route(
         '${AppRoutes.pets}/:id/edit',
@@ -223,11 +254,12 @@ GoRouter buildRouter({
                     AppTab.discover => provide<DiscoveryCubit>(
                       const DiscoverPage(),
                     ),
+                    AppTab.matches => const MatchesPage(),
                     AppTab.myPets => const MyPetsPage(),
                     AppTab.profile => _SignedInBuilder(
                       builder: (u) => ProfilePage(user: u),
                     ),
-                    _ => UnavailableTabPage(tab: tab),
+                    AppTab.messages => const ConversationsPage(),
                   },
                 ),
               ],

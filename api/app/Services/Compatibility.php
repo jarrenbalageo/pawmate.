@@ -88,7 +88,7 @@ class Compatibility
             $this->factor('Breed', "Same breed as {$own->name}.", true, 1);
         }
 
-        if ($km === null) {
+        if ($km === null || $km > $prefs->radiusKm()) {
             $this->factor('Location', "In {$other->city_or_service_area}.", true, 0);
         } else {
             $this->factor('Distance', "Within {$prefs->radiusKm()} km.", true, 2 * max(0, 1 - $km / $prefs->radiusKm()));
@@ -131,7 +131,7 @@ class Compatibility
         $this->factor('Reproductive status', $intact ? 'Both owners report their pet isn’t spayed or neutered.' : 'Not shared for both pets.', $intact ?: null, 1);
 
         $records = $other->healthRecords;
-        $verified = $records->isNotEmpty() && $records->every(fn ($r) => $r->verification_status === 'verified');
+        $verified = $records->isNotEmpty() && $records->every(fn ($r) => $r->status() === 'verified');
         $this->factor('Health records', match (true) {
             $records->isEmpty() => 'None shared.',
             $verified => 'Shared records are professionally verified.',

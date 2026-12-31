@@ -179,15 +179,16 @@ class PetDetailPage extends StatelessWidget {
         ),
         FormSection(
           title: 'Health records',
-          note: pet.healthRecords.isEmpty ? null : 'Private until you share them. Sharing shows the name, type, and date.',
+          note: pet.healthRecords.isEmpty ? null : 'Private until you share them. Sharing shows the name, type, date, and status.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (pet.healthRecords.isEmpty)
-                Text('Not provided.', style: muted),
+                const NoRecords(),
               for (final r in pet.healthRecords)
                 HealthRecordTile(
                   r,
+                  onOpen: () => context.push(AppRoutes.record(pet.id, r.id)),
                   showSharing: editable || r.shared,
                   onShare: busy
                       ? null

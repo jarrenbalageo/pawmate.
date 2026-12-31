@@ -10,6 +10,7 @@ return [
     'pets' => [
         'max_per_owner' => 10,
         'max_photos' => 6,
+        'max_documents' => 3,
     ],
 
     'photos' => [
@@ -24,6 +25,9 @@ return [
         'per_page' => 20,
         'max_candidates' => 500,
     ],
+
+    // Absolute path to a Firebase service account JSON. Defaults to storage/app/private/fcm.json.
+    'push' => ['credentials' => env('FCM_CREDENTIALS')],
 
     // Bumping a version makes every user accept that policy again.
     'policies' => [

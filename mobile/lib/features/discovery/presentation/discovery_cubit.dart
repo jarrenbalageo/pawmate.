@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/errors/result.dart';
+import '../../matches/domain/pet_match.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/domain/pet_catalog.dart';
 import '../../pets/domain/pet_repository.dart';
@@ -19,7 +20,7 @@ abstract class DiscoveryState with _$DiscoveryState {
     List<Candidate>? candidates,
     @Default(DiscoveryFilters()) DiscoveryFilters filters,
     @Default(50) int defaultDistanceKm,
-    @Default(1) int page,
+    PetMatch? newMatch,
     @Default(false) bool hasMore,
     @Default(false) bool busy,
     Failure? loadFailure,
@@ -31,12 +32,17 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
   DiscoveryCubit({
     required this._repository,
     required this._pets,
+    required this._matches,
     required this._location,
     required this._onPetSaved,
+    required this._onMatched,
   }) : super(const DiscoveryState());
 
   final DiscoveryRepository _repository;
   final PetRepository _pets;
+  final MatchRepository _matches;
+  final void Function(PetMatch match) _onMatched;
+  final _inFlight = <Future<void>>{};
   final LocationSource _location;
   final void Function(Pet pet) _onPetSaved;
   int _generation = 0;
@@ -80,6 +86,8 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
     if (pet == null || mode == null) return;
     final generation = ++_generation;
     emit(state.copyWith(loadFailure: null, actionFailure: null, busy: false));
+    await Future.wait(_inFlight.toList());
+    if (_stale(generation)) return;
     final (catalog, result) = await (
       _pets.catalog(),
       _repository.search(pet.id, mode, 1),
@@ -94,7 +102,6 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
             filters: page.filters,
             defaultDistanceKm: page.defaultDistanceKm,
             hasMore: page.hasMore,
-            page: 1,
           ),
         );
       case (Err(:final failure), _) || (_, Err(:final failure)):
@@ -106,12 +113,14 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
     }
   }
 
+  /// Swiped pets leave the server's results, so the next batch is page 1.
   Future<void> loadMore() async {
     if (state.busy || !state.hasMore) return;
     final generation = _generation;
-    final next = state.page + 1;
+    await Future.wait(_inFlight.toList());
+    if (_stale(generation)) return;
     final page = await _act(
-      () => _repository.search(state.pet!.id, state.mode!, next),
+      () => _repository.search(state.pet!.id, state.mode!, 1),
     );
     if (page == null || _stale(generation)) return;
     final seen = {for (final c in state.candidates!) c.id};
@@ -121,11 +130,58 @@ class DiscoveryCubit extends Cubit<DiscoveryState> {
           ...state.candidates!,
           ...page.candidates.where((c) => !seen.contains(c.id)),
         ],
-        page: next,
         hasMore: page.hasMore,
       ),
     );
   }
+
+  /// Removes the card at once and puts it back if saving fails.
+  Future<void> swipe(Candidate candidate, SwipeAction action) async {
+    final (pet, mode) = (state.pet, state.mode);
+    final current = state.candidates;
+    if (pet == null || mode == null || current == null) return;
+    if (!current.any((c) => c.id == candidate.id)) return;
+    emit(
+      state.copyWith(
+        candidates: current.where((c) => c.id != candidate.id).toList(),
+      ),
+    );
+
+    final request = _matches.swipe(pet.id, candidate.id, mode, action);
+    final settled = request.then<void>((_) {});
+    _inFlight.add(settled);
+    final result = await request;
+    _inFlight.remove(settled);
+
+    if (result case Ok(value: final match?)) _onMatched(match);
+    if (isClosed || state.pet?.id != pet.id || state.mode != mode) return;
+
+    switch (result) {
+      case Ok(value: final match?):
+        emit(state.copyWith(newMatch: match));
+      case Ok():
+        break;
+      case Err(:final failure):
+        final gone =
+            failure is ValidationFailure &&
+            const {
+              'candidate_unavailable',
+              'already_swiped',
+            }.contains(failure.code);
+        final now = state.candidates;
+        emit(
+          state.copyWith(
+            actionFailure: failure,
+            candidates: gone || now == null || now.contains(candidate)
+                ? now
+                : [candidate, ...now],
+          ),
+        );
+    }
+    if ((state.candidates?.length ?? 0) <= 3) await loadMore();
+  }
+
+  void clearMatch() => emit(state.copyWith(newMatch: null));
 
   Future<void> applyFilters(DiscoveryFilters filters) async {
     final generation = _generation;

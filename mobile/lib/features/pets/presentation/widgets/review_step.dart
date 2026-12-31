@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_status.dart';
@@ -31,13 +33,19 @@ class ReviewStep extends StatelessWidget {
       children: [
         FormSection(
           title: 'Health records',
-          note: 'Optional and private until you share them. Sharing shows the name, type, and date. Notes and issuer stay private.',
+          note: 'Optional and private until you share them. Sharing shows the name, type, date, and status. Notes, issuer, and documents stay private.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final r in pet.healthRecords)
                 HealthRecordTile(
                   r,
+                  onOpen: state.busy
+                      ? null
+                      : () async {
+                          await context.push(AppRoutes.record(pet.id, r.id));
+                          await cubit.refreshRecords();
+                        },
                   showSharing: consented || r.shared,
                   onShare: state.busy
                       ? null
@@ -48,7 +56,7 @@ class ReviewStep extends StatelessWidget {
                           final ok = await showAppConfirmDialog(
                             context,
                             title: 'Remove this record?',
-                            message: '“${r.name}” will be deleted.',
+                            message: '“${r.name}” and its documents will be deleted.',
                             confirmLabel: 'Remove',
                             destructive: true,
                           );
@@ -66,7 +74,7 @@ class ReviewStep extends StatelessWidget {
                           final record = await showAppSheet<HealthRecord>(
                             context,
                             title: 'Add health record',
-                            child: _RecordForm(
+                            child: RecordForm(
                               types: state.catalog!.choices('record_type'),
                             ),
                           );
@@ -142,21 +150,22 @@ class _HealthConsentState extends State<_HealthConsent> {
   );
 }
 
-class _RecordForm extends StatefulWidget {
-  const _RecordForm({required this.types});
+class RecordForm extends StatefulWidget {
+  const RecordForm({super.key, required this.types, this.initial});
   final List<String> types;
+  final HealthRecord? initial;
 
   @override
-  State<_RecordForm> createState() => _RecordFormState();
+  State<RecordForm> createState() => RecordFormState();
 }
 
-class _RecordFormState extends State<_RecordForm> {
+class RecordFormState extends State<RecordForm> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _issuer = TextEditingController();
-  final _notes = TextEditingController();
-  late String _type = widget.types.first;
-  DateTime? _date;
+  late final _name = TextEditingController(text: widget.initial?.name);
+  late final _issuer = TextEditingController(text: widget.initial?.issuer);
+  late final _notes = TextEditingController(text: widget.initial?.notes);
+  late String _type = widget.initial?.type ?? widget.types.first;
+  late DateTime? _date = widget.initial?.recordedOn;
 
   @override
   void dispose() {
@@ -170,6 +179,7 @@ class _RecordFormState extends State<_RecordForm> {
     if (!_formKey.currentState!.validate()) return;
     Navigator.of(context).pop(
       HealthRecord(
+        id: widget.initial?.id ?? '',
         type: _type,
         name: _name.text,
         recordedOn: _date,

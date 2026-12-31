@@ -11,17 +11,42 @@ class AppPage extends StatelessWidget {
     this.title,
     this.actions = const [],
     this.showAppBar = true,
+    this.appBarActions,
+    this.bottomBar,
   });
 
   final String? title;
   final List<Widget> children;
   final List<Widget> actions;
   final bool showAppBar;
+  final List<Widget>? appBarActions;
+
+  /// Stays visible below the scrolling content.
+  final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: showAppBar ? AppBar() : null,
+      appBar: showAppBar ? AppBar(actions: appBarActions) : null,
+      bottomNavigationBar: bottomBar == null
+          ? null
+          : SafeArea(
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.page,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: bottomBar,
+                  ),
+                ),
+              ),
+            ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

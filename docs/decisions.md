@@ -6,9 +6,9 @@
 - Features with data use `data`, `domain`, and `presentation`. UI-only onboarding has only `presentation`.
 
 ## Status
-Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, and discovery with filters and compatibility explanations.
+Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, health records with private documents and verification, discovery with filters and compatibility explanations, swiping with mutual matching, messaging, and in-app and push notifications.
 
-Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
+Not built: reporting, blocking, account deletion, and admin. Signed-in users land on Discover.
 
 ## Assumptions
 - The product name is **Pawmate**, set in `AppBrand` (`lib/core/config/app_config.dart`) and the platform manifests.
@@ -33,11 +33,9 @@ Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 - Phone verification is skipped until an SMS provider is chosen.
 - Mode-specific details are JSON, defined in `api/app/Support/PetOptions.php`.
 - Pet photos start as pending moderation, except in `APP_ENV=local`, where uploads are auto-approved until moderation exists.
-- Health records are owner-provided text only. Document upload and verification come later.
 - CRUD features call repositories directly from cubits, without pass-through use cases.
 
 ### Discovery
-- Discovery is a browsable list. Like and pass arrive with matching, so no placeholder buttons are shown.
 - Each result carries its full detail, which replaces a separate `/recommendations` endpoint.
 - Device location is optional. Without it on either side, pets match on the city name. The default radius is 50 km.
 - Owners who share only their city are matched on a coarser grid of about 11 km, and their distance is hidden.
@@ -47,11 +45,42 @@ Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 - Ranking weights are internal and provisional. Playdate favors shared availability and similar activity and size. Companion favors shared temperament and socialization.
 - `DemoSeeder` adds local sample owners and pets around Baguio.
 
+### Matching
+- Swipes are final and there is no undo. Unmatched pairs stay out of each other's discovery for that mode.
+- A swipe rechecks species, blocks, and eligibility, but ignores the viewer's own filters.
+- A match is hidden while the other pet is inactive or blocked, either side has the mode off, or the pair is no longer eligible. It returns when that changes.
+- Likes received stay hidden until they become a match.
+- Reporting waits for the safety phase.
+- Rerunning `DemoSeeder` makes about half the eligible demo pets like each real pet.
+
+### Messaging and notifications
+- Each match has one conversation, created with the first message. Messages are text only.
+- Ending or hiding a match closes the chat for both owners. Messages are kept for moderation.
+- The app polls every 4 seconds in an open chat and every 8 seconds elsewhere, and pauses in the background.
+- Unsent messages live only while the chat is open.
+- The owner who didn't complete the match gets an alert. A burst of unread messages produces one alert.
+- In-app alerts show once as a banner. There is no notification history or settings screen yet.
+- Push uses Firebase Cloud Messaging and never includes message text. It is sent after the response and stays off until configured.
+- In `APP_ENV=local`, demo owners send one automatic reply.
+
+### Health records and verification
+- Records live inside the pets feature in the app.
+- Documents are photos only, re-encoded without metadata. They are served through an authenticated, owner-only route instead of signed URLs.
+- Verification is per record and covers only whether the document matches the record's details.
+- Other owners see only the source label. Pending and expired reviews show as "Document uploaded", and rejected or revoked ones as "Owner provided".
+- Editing a record or its documents resets verification, so a badge never covers content nobody reviewed.
+- Expiry is optional and applied when a record is read.
+- Withdrawing consent unshares records and cancels open reviews. Records and past decisions stay until the owner deletes them.
+- Until the admin dashboard exists, reviewers decide with `php artisan verification:review`. Every request, cancellation, and decision is written to `audit_logs`.
+
 ## TODO
-- Move photos to object storage and add a moderation workflow before launch.
+- Notify owners when a review is decided, and consider PDF documents.
+- Set up APNs for iOS push (see the README).
+- Move push to a queue, and consider WebSockets for chat, before launch.
+- Move photos and health documents to object storage and add a moderation workflow before launch.
 - Serve policy text from the server so the accepted version always matches what was shown.
 - Replace draft policy copy with counsel-reviewed text.
-- Decide retention for consents, reports, and audit logs when accounts are deleted.
+- Decide retention for messages, consents, reports, and audit logs when accounts are deleted.
 - Replace the interim logo and illustration, and add an app icon.
 - Dark theme, after the light theme is stable.
 
@@ -59,7 +88,5 @@ Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 - Launch area and supported species and breeds.
 - Veterinary-reviewed eligibility rules. Until then, show "insufficient data for a breeding assessment".
 - Pedigree and breeding history in the MVP (proposed: "Not provided").
-- Mapping between record sources, verification states, and UI labels.
-- Whether undo exists (proposed: no).
 - Whether the provisional Companion ranking is the right distinction from Playdate mode.
 - Provider for phone and identity verification.

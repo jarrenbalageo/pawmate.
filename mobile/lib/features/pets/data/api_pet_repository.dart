@@ -101,4 +101,34 @@ class ApiPetRepository implements PetRepository {
   @override
   Future<Result<Pet>> removeHealthRecord(String id, String recordId) =>
       _api.send('DELETE', '/pets/$id/health-records/$recordId', petFromJson);
+
+  @override
+  Future<Result<Pet>> updateHealthRecord(HealthRecord record) => _api.send(
+    'PATCH',
+    '/health-records/${record.id}',
+    petFromJson,
+    body: recordToJson(record),
+  );
+
+  @override
+  Future<Result<Pet>> addRecordDocument(String recordId, Uint8List bytes) =>
+      _api.upload('/health-records/$recordId/documents', bytes, petFromJson);
+
+  @override
+  Future<Result<Pet>> removeRecordDocument(
+    String recordId,
+    String documentId,
+  ) => _api.send(
+    'DELETE',
+    '/health-records/$recordId/documents/$documentId',
+    petFromJson,
+  );
+
+  @override
+  Future<Result<Pet>> requestVerification(String id, String recordId) =>
+      _api.post(
+        '/pets/$id/verification-requests',
+        petFromJson,
+        body: {'health_record_id': recordId},
+      );
 }

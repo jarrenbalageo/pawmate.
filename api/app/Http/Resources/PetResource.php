@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\HealthRecord;
+use App\Models\HealthRecordDocument;
 use App\Models\Pet;
 use App\Models\PetMode;
 use App\Models\PetPhoto;
@@ -12,7 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** Owner-only view. Discovery needs its own, narrower resource. */
 class PetResource extends JsonResource
 {
-    public const WITH = ['species', 'breed', 'photos', 'modes', 'healthRecords'];
+    public const WITH = ['species', 'breed', 'photos', 'modes', 'healthRecords.documents', 'healthRecords.verifications'];
 
     public function toArray(Request $request): array
     {
@@ -57,9 +58,19 @@ class PetResource extends JsonResource
                 'recorded_on' => $r->recorded_on?->toDateString(),
                 'issuer' => $r->issuer,
                 'notes' => $r->notes,
-                'source' => $r->source,
-                'verification_status' => $r->verification_status,
+                'source' => $r->effectiveSource(),
+                'verification_status' => $r->status(),
                 'share_summary' => $r->share_summary,
+                'documents' => $r->documents->map(fn (HealthRecordDocument $d) => [
+                    'id' => $d->id,
+                    'url' => "/health-records/{$r->id}/documents/{$d->id}",
+                ])->values(),
+                'review' => ($v = $r->verification_status === 'not_submitted' ? null : $r->verifications->first()) ? [
+                    'scope' => $v->scope,
+                    'reason' => $v->decision_reason,
+                    'decided_at' => $v->decided_at?->toIso8601String(),
+                    'expires_at' => $v->expires_at?->toIso8601String(),
+                ] : null,
             ])->values(),
         ];
     }

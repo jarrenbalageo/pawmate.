@@ -95,6 +95,10 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<void>> resendVerification() => _result(() {});
 
   @override
+  Future<Result<AuthUser>> withdrawConsent(String type) =>
+      _set(user!.copyWith(healthConsentGranted: false));
+
+  @override
   Future<Result<AuthUser>> acceptConsents(List<PendingConsent> consents) =>
       _set(
         consents.any((c) => c.type == 'health_records')

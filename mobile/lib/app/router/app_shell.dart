@@ -1,8 +1,10 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/accessibility/reduced_motion.dart';
-import '../../core/widgets/app_state_views.dart';
+import '../../features/messaging/presentation/inbox_cubit.dart';
+import '../../features/messaging/presentation/messaging_widgets.dart';
 import '../theme/app_motion.dart';
 import 'app_routes.dart';
 
@@ -47,48 +49,39 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: shell,
-    bottomNavigationBar: DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+  Widget build(BuildContext context) {
+    final unread = context.select((InboxCubit c) => c.state.totalUnread);
+    Widget icon(AppTab tab, IconData data) => tab == AppTab.messages
+        ? UnreadBadge(unread, child: Icon(data))
+        : Icon(data);
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        position: DecorationPosition.foreground,
+        child: NavigationBar(
+          selectedIndex: shell.currentIndex,
+          animationDuration: context.motion(AppMotion.standard),
+          onDestinationSelected: (index) => shell.goBranch(
+            index,
+            initialLocation: index == shell.currentIndex,
+          ),
+          destinations: [
+            for (final tab in AppTab.values)
+              NavigationDestination(
+                icon: icon(tab, tab.icon),
+                selectedIcon: icon(tab, tab.selectedIcon),
+                label: tab.label,
+              ),
+          ],
         ),
       ),
-      position: DecorationPosition.foreground,
-      child: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        animationDuration: context.motion(AppMotion.standard),
-        onDestinationSelected: (index) =>
-            shell.goBranch(index, initialLocation: index == shell.currentIndex),
-        destinations: [
-          for (final tab in AppTab.values)
-            NavigationDestination(
-              icon: Icon(tab.icon),
-              selectedIcon: Icon(tab.selectedIcon),
-              label: tab.label,
-            ),
-        ],
-      ),
-    ),
-  );
-}
-
-// TODO(features): replace each tab as its phase is built.
-class UnavailableTabPage extends StatelessWidget {
-  const UnavailableTabPage({super.key, required this.tab});
-
-  final AppTab tab;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tab.label)),
-    body: AppEmptyState(
-      icon: tab.icon,
-      title: '${tab.label} is coming soon',
-      message: 'This part of the app isn’t available yet.',
-      actionLabel: 'Go to My Pets',
-      onAction: () => context.go(AppRoutes.myPets),
-    ),
-  );
+    );
+  }
 }

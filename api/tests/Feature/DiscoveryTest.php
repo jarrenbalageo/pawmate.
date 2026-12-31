@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\Message;
 use App\Models\Pet;
 use App\Models\User;
+use App\Models\Verification;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -190,6 +194,263 @@ class DiscoveryTest extends TestCase
         $this->patchJson(self::API."/health-records/{$record->id}", ['share_summary' => true])->assertForbidden();
         Sanctum::actingAs($mine->owner);
         $this->discover($mine)->assertJsonCount(0, 'data.0.health_records');
+    }
+
+    private function swipe(Pet $from, Pet $to, string $action = 'like', string $mode = 'playdate')
+    {
+        Sanctum::actingAs($from->owner);
+
+        return $this->postJson(self::API.'/swipes', ['pet_id' => $from->id, 'target_pet_id' => $to->id, 'mode' => $mode, 'action' => $action]);
+    }
+
+    public function test_mutual_like_creates_one_match(): void
+    {
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+
+        $this->swipe($a, $b)->assertOk()->assertJsonPath('data.match', null);
+        $this->swipe($a, $b)->assertOk();
+        $this->swipe($a, $b, 'pass')->assertConflict()->assertJsonPath('error.code', 'already_swiped');
+        $this->assertSame([], $this->names($a));
+        $this->getJson(self::API.'/matches')->assertJsonCount(0, 'data');
+
+        $this->swipe($b, $a, 'like', 'companion')->assertJsonPath('data.match', null);
+        $id = $this->swipe($b, $a)->assertOk()->assertJsonPath('data.match.candidate.name', 'A')->json('data.match.id');
+        $this->swipe($b, $a)->assertJsonPath('data.match.id', $id);
+        $this->assertDatabaseCount('matches', 1);
+
+        $this->getJson(self::API.'/matches?mode=playdate')->assertJsonPath('data.0.pet.name', 'B');
+        $this->getJson(self::API.'/matches?mode=companion')->assertJsonCount(0, 'data');
+
+        Sanctum::actingAs($a->owner);
+        $this->getJson(self::API."/matches/{$id}")->assertOk()->assertJsonPath('data.candidate.name', 'B');
+
+        $b->forceFill(['profile_status' => 'paused'])->save();
+        $this->getJson(self::API.'/matches')->assertJsonCount(0, 'data');
+        $this->getJson(self::API."/matches/{$id}")->assertNotFound();
+        $b->forceFill(['profile_status' => 'active'])->save();
+        $this->getJson(self::API.'/matches')->assertJsonCount(1, 'data');
+
+        Sanctum::actingAs($this->owner());
+        $this->getJson(self::API."/matches/{$id}")->assertNotFound();
+        $this->postJson(self::API."/matches/{$id}/unmatch")->assertNotFound();
+
+        Sanctum::actingAs($a->owner);
+        $this->postJson(self::API."/matches/{$id}/unmatch")->assertNoContent();
+        $this->postJson(self::API."/matches/{$id}/unmatch")->assertNoContent();
+        $this->getJson(self::API.'/matches')->assertJsonCount(0, 'data');
+        $this->assertSame([], $this->names($a));
+        $this->swipe($b, $a)->assertJsonPath('data.match', null);
+    }
+
+    public function test_swipes_respect_eligibility(): void
+    {
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+        $this->swipe($a, $b, 'like', 'breeding')->assertNotFound()->assertJsonPath('error.code', 'candidate_unavailable');
+        $this->swipe($a, $this->pet('Cat', species: 'cat'))->assertNotFound();
+        $this->postJson(self::API.'/swipes', ['pet_id' => $b->id, 'target_pet_id' => $a->id, 'mode' => 'playdate', 'action' => 'like'])->assertNotFound();
+
+        $this->swipe($a, $b);
+        $this->swipe($b, $a, 'pass')->assertJsonPath('data.match', null);
+        $this->assertDatabaseCount('matches', 0);
+
+        $a->modes()->update(['is_active' => false]);
+        $this->swipe($a, $b, 'like', 'companion')->assertConflict();
+    }
+
+    public function test_demo_seeder_likes_real_pets(): void
+    {
+        $real = $this->pet('Real');
+        $this->seed(DemoSeeder::class);
+        $likes = DB::table('swipes')->where('target_pet_id', $real->id)->count();
+        $this->assertGreaterThan(0, $likes);
+        $this->seed(DemoSeeder::class);
+        $this->assertDatabaseCount('swipes', $likes);
+    }
+
+    private function matched(): array
+    {
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+        $this->swipe($a, $b);
+        $id = $this->swipe($b, $a)->json('data.match.id');
+
+        return [$a, $b, $id];
+    }
+
+    private function say(Pet $from, string $match, string $body = 'Hello', ?string $client = null)
+    {
+        Sanctum::actingAs($from->owner);
+
+        return $this->postJson(self::API."/conversations/{$match}/messages", ['body' => $body, 'client_id' => $client ?? (string) Str::uuid()]);
+    }
+
+    public function test_messaging_flow(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $url = self::API."/conversations/{$id}";
+        $this->getJson(self::API.'/conversations')->assertJsonPath('data.0.last_message', null);
+
+        Sanctum::actingAs($a->owner);
+        $this->getJson(self::API.'/notifications')->assertJsonPath('data.alerts.0.type', 'new_match');
+        $this->postJson(self::API.'/notifications/read')->assertNoContent();
+        $this->getJson(self::API.'/notifications')->assertJsonCount(0, 'data.alerts');
+
+        $client = (string) Str::uuid();
+        $first = $this->say($a, $id, 'One', $client)->assertCreated()->json('data.id');
+        $this->say($a, $id, 'One', $client)->assertOk()->assertJsonPath('data.id', $first);
+        $this->say($a, $id, 'Two')->assertCreated();
+        $this->say($a, $id, '   ')->assertUnprocessable();
+
+        Sanctum::actingAs($b->owner);
+        $this->getJson(self::API.'/notifications')->assertJsonCount(1, 'data.alerts')
+            ->assertJsonPath('data.alerts.0.type', 'new_message')->assertJsonPath("data.unread.{$id}", 2);
+        $this->getJson(self::API.'/conversations')->assertJsonPath('data.0.unread', 2)->assertJsonPath('data.0.last_message.body', 'Two');
+        $this->getJson("{$url}/messages")->assertJsonPath('data.0.body', 'Two')->assertJsonPath('data.1.client_id', null);
+        $this->getJson("{$url}/messages?before={$first}")->assertJsonCount(0, 'data');
+        $this->postJson("{$url}/read")->assertNoContent();
+        $this->getJson(self::API.'/notifications')->assertJsonCount(0, 'data.alerts')->assertJsonPath('data.unread', []);
+
+        Sanctum::actingAs($a->owner);
+        $this->getJson("{$url}/messages")->assertJsonPath('data.0.read', true);
+
+        Sanctum::actingAs($this->owner());
+        $this->getJson("{$url}/messages")->assertNotFound();
+        $this->postJson("{$url}/read")->assertNotFound();
+
+        DB::table('blocks')->insert(['id' => Str::uuid(), 'blocker_id' => $b->owner_id, 'blocked_id' => $a->owner_id]);
+        $this->say($a, $id)->assertNotFound();
+        $this->getJson(self::API.'/conversations')->assertJsonCount(0, 'data');
+    }
+
+    public function test_messages_paginate_backwards(): void
+    {
+        [$a, , $id] = $this->matched();
+        $this->say($a, $id, '0');
+        $conversation = DB::table('conversations')->value('id');
+        foreach (range(1, 34) as $i) {
+            Message::create(['conversation_id' => $conversation, 'sender_id' => $a->owner_id, 'body' => "$i"]);
+        }
+        $url = self::API."/conversations/{$id}/messages";
+        $page = $this->getJson($url)->assertJsonCount(30, 'data')->assertJsonPath('has_more', true)->assertJsonPath('data.0.body', '34');
+        $this->getJson($url.'?before='.$page->json('data.29.id'))->assertJsonCount(5, 'data')->assertJsonPath('has_more', false);
+    }
+
+    public function test_push_is_sent_and_tied_to_the_session(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048]);
+        openssl_pkey_export($key, $pem);
+        $file = tempnam(sys_get_temp_dir(), 'fcm');
+        file_put_contents($file, json_encode(['project_id' => 'demo', 'client_email' => 'x@demo', 'private_key' => $pem]));
+        config(['pawmate.push.credentials' => $file]);
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(['access_token' => 't']), 'fcm.googleapis.com/*' => Http::response([], 404)]);
+
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+        $this->swipe($a, $b);
+        $this->app['auth']->forgetGuards();
+        $auth = ['Authorization' => 'Bearer '.$a->owner->createToken('t')->plainTextToken];
+        $this->postJson(self::API.'/device-tokens', ['token' => 'device', 'platform' => 'android'], $auth)->assertNoContent();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => '']);
+        $this->swipe($b, $a)->assertOk();
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'fcm.googleapis.com') && $r['message']['fid'] === 'device');
+        $this->assertDatabaseCount('device_tokens', 0);
+        unlink($file);
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson(self::API.'/device-tokens', ['token' => 'device', 'platform' => 'android'], $auth)->assertNoContent();
+        $this->postJson(self::API.'/auth/logout', [], $auth)->assertNoContent();
+        $this->assertDatabaseCount('device_tokens', 0);
+    }
+
+    private function upload(string $record)
+    {
+        return $this->postJson(self::API."/health-records/{$record}/documents", ['photo' => UploadedFile::fake()->image('doc.jpg', 400, 400)]);
+    }
+
+    private function review(string $decision, User $reviewer, array $extra = [])
+    {
+        return $this->artisan('verification:review', [
+            'id' => Verification::latest()->orderByDesc('id')->value('id'), 'decision' => $decision,
+            '--reviewer' => $reviewer->email, '--reason' => 'Checked the document.',
+        ] + $extra);
+    }
+
+    public function test_health_documents_and_verification(): void
+    {
+        $viewer = $this->mine();
+        $pet = $this->pet('Other');
+        $record = $pet->healthRecords()->create(['record_type' => 'vaccination', 'name' => 'Rabies', 'recorded_on' => '2026-01-01']);
+        $record->forceFill(['share_summary' => true])->save();
+        $pet->photos()->make(['path' => 'a.jpg'])->forceFill(['moderation_status' => 'approved'])->save();
+        $url = self::API."/health-records/{$record->id}";
+        $submit = fn () => $this->postJson(self::API."/pets/{$pet->id}/verification-requests", ['health_record_id' => $record->id]);
+        $reviewer = User::factory()->create();
+        $reviewer->forceFill(['role' => 'reviewer'])->save();
+        $at = 'data.health_records.0.';
+
+        Sanctum::actingAs($pet->owner);
+        $submit()->assertJsonPath('error.code', 'document_required');
+        $doc = self::API.$this->upload($record->id)->assertCreated()->assertJsonPath($at.'source', 'document_uploaded')->json($at.'documents.0.url');
+        $this->assertStringContainsString('no-store', $this->get($doc)->assertOk()->headers->get('Cache-Control'));
+        $submit()->assertCreated()->assertJsonPath($at.'verification_status', 'submitted');
+        $submit()->assertStatus(409);
+        // Saving unchanged details keeps the request.
+        $this->patchJson($url, ['name' => 'Rabies', 'recorded_on' => '2026-01-01', 'issuer' => null])->assertJsonPath($at.'verification_status', 'submitted');
+
+        $this->artisan('verification:review')->expectsOutputToContain('Rabies')->assertSuccessful();
+        $this->review('verified', $viewer->owner)->assertFailed();
+        $this->review('verified', $reviewer, ['--expires' => today()->addDays(10)->toDateString()])->assertSuccessful();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'verification.verified', 'actor_id' => $reviewer->id]);
+        $this->getJson(self::API."/pets/{$pet->id}")->assertJsonPath($at.'review.reason', 'Checked the document.');
+
+        Sanctum::actingAs($viewer->owner);
+        $this->getJson($doc)->assertNotFound();
+        $this->deleteJson($doc)->assertNotFound();
+        $this->upload($record->id)->assertNotFound();
+        $this->discover($viewer)->assertJsonPath('data.0.health_records.0.source', 'professionally_verified')
+            ->assertJsonMissingPath('data.0.health_records.0.documents')->assertJsonMissingPath('data.0.health_records.0.review')
+            ->assertJsonMissingPath('data.0.health_records.0.verification_status');
+
+        $this->travel(12)->days();
+        $this->discover($viewer)->assertJsonPath('data.0.health_records.0.source', 'document_uploaded');
+        Sanctum::actingAs($pet->owner);
+        $this->getJson(self::API."/pets/{$pet->id}")->assertJsonPath($at.'verification_status', 'expired');
+
+        $submit()->assertCreated();
+        $this->review('verified', $reviewer)->assertSuccessful();
+        $this->review('revoked', $reviewer)->assertSuccessful();
+        Sanctum::actingAs($viewer->owner);
+        $this->discover($viewer)->assertJsonPath('data.0.health_records.0.source', 'owner_provided');
+
+        Sanctum::actingAs($pet->owner);
+        $this->patchJson($url, ['name' => 'Rabies booster'])->assertJsonPath($at.'verification_status', 'not_submitted')->assertJsonPath($at.'review', null);
+        $this->upload($record->id)->assertCreated();
+        $this->upload($record->id)->assertCreated();
+        $this->upload($record->id)->assertJsonPath('error.code', 'document_limit');
+
+        $submit()->assertCreated();
+        $this->deleteJson(self::API.'/consents/health_records')->assertOk();
+        $this->assertSame(0, Verification::whereIn('status', Verification::OPEN)->count());
+        $this->upload($record->id)->assertForbidden();
+        $this->patchJson($url, ['name' => 'x'])->assertForbidden();
+        $this->deleteJson($doc)->assertJsonCount(2, $at.'documents');
+        $this->assertCount(2, Storage::disk('local')->allFiles('health'));
+
+        $this->deleteJson(self::API."/pets/{$pet->id}")->assertNoContent();
+        $this->assertSame([], Storage::disk('local')->allFiles('health'));
+    }
+
+    public function test_deleting_a_record_removes_its_files(): void
+    {
+        $pet = $this->mine();
+        $record = $pet->healthRecords()->create(['record_type' => 'other', 'name' => 'X']);
+        $this->upload($record->id)->assertCreated();
+        $this->deleteJson(self::API."/pets/{$pet->id}/health-records/{$record->id}")->assertOk();
+        $this->assertSame([], Storage::disk('local')->allFiles('health'));
     }
 
     public function test_demo_seeder_is_idempotent(): void

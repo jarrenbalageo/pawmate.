@@ -17,8 +17,19 @@ import 'candidate_widgets.dart';
 typedef CandidateArgs = ({Candidate candidate, PetMode mode, String petName});
 
 class CandidatePage extends StatelessWidget {
-  const CandidatePage(this.args, {super.key});
+  const CandidatePage(
+    this.args, {
+    super.key,
+    this.canSwipe = false,
+    this.menu,
+    this.action,
+  });
   final CandidateArgs args;
+
+  /// Pops with the chosen action.
+  final bool canSwipe;
+  final Widget? menu;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +42,13 @@ class CandidatePage extends StatelessWidget {
     };
 
     return AppPage(
+      appBarActions: menu == null ? null : [menu!],
+      bottomBar: canSwipe
+          ? SwipeButtons(
+              name: c.name,
+              onAction: (a) => Navigator.of(context).pop(a),
+            )
+          : action,
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -121,8 +139,11 @@ class CandidatePage extends StatelessWidget {
         ),
         FormSection(
           title: 'Health records',
+          note: c.healthRecords.any((r) => r.isVerified)
+              ? verifiedMeaning
+              : null,
           child: c.healthRecords.isEmpty
-              ? Text('Not provided.', style: muted)
+              ? const NoRecords()
               : Column(
                   children: [
                     for (final r in c.healthRecords) HealthRecordTile(r),

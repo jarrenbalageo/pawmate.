@@ -114,6 +114,10 @@ class ApiAuthRepository implements AuthRepository {
       _api.post('/auth/resend-verification', _ignore);
 
   @override
+  Future<Result<AuthUser>> withdrawConsent(String type) async =>
+      _publish(await _api.send('DELETE', '/consents/$type', authUserFromJson));
+
+  @override
   Future<Result<AuthUser>> acceptConsents(List<PendingConsent> consents) async {
     final result = await _api.post(
       '/consents',

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DiscoveryState {
 
- Pet? get pet; PetMode? get mode; PetCatalog? get catalog; List<Candidate>? get candidates; DiscoveryFilters get filters; int get defaultDistanceKm; int get page; bool get hasMore; bool get busy; Failure? get loadFailure; Failure? get actionFailure;
+ Pet? get pet; PetMode? get mode; PetCatalog? get catalog; List<Candidate>? get candidates; DiscoveryFilters get filters; int get defaultDistanceKm; PetMatch? get newMatch; bool get hasMore; bool get busy; Failure? get loadFailure; Failure? get actionFailure;
 /// Create a copy of DiscoveryState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $DiscoveryStateCopyWith<DiscoveryState> get copyWith => _$DiscoveryStateCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as DiscoveryState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryState&&(identical(other.pet, _this.pet) || other.pet == _this.pet)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&(identical(other.catalog, _this.catalog) || other.catalog == _this.catalog)&&const DeepCollectionEquality().equals(other.candidates, _this.candidates)&&(identical(other.filters, _this.filters) || other.filters == _this.filters)&&(identical(other.defaultDistanceKm, _this.defaultDistanceKm) || other.defaultDistanceKm == _this.defaultDistanceKm)&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.hasMore, _this.hasMore) || other.hasMore == _this.hasMore)&&(identical(other.busy, _this.busy) || other.busy == _this.busy)&&(identical(other.loadFailure, _this.loadFailure) || other.loadFailure == _this.loadFailure)&&(identical(other.actionFailure, _this.actionFailure) || other.actionFailure == _this.actionFailure));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DiscoveryState&&(identical(other.pet, _this.pet) || other.pet == _this.pet)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&(identical(other.catalog, _this.catalog) || other.catalog == _this.catalog)&&const DeepCollectionEquality().equals(other.candidates, _this.candidates)&&(identical(other.filters, _this.filters) || other.filters == _this.filters)&&(identical(other.defaultDistanceKm, _this.defaultDistanceKm) || other.defaultDistanceKm == _this.defaultDistanceKm)&&(identical(other.newMatch, _this.newMatch) || other.newMatch == _this.newMatch)&&(identical(other.hasMore, _this.hasMore) || other.hasMore == _this.hasMore)&&(identical(other.busy, _this.busy) || other.busy == _this.busy)&&(identical(other.loadFailure, _this.loadFailure) || other.loadFailure == _this.loadFailure)&&(identical(other.actionFailure, _this.actionFailure) || other.actionFailure == _this.actionFailure));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DiscoveryState;
-  return Object.hash(runtimeType,_this.pet,_this.mode,_this.catalog,const DeepCollectionEquality().hash(_this.candidates),_this.filters,_this.defaultDistanceKm,_this.page,_this.hasMore,_this.busy,_this.loadFailure,_this.actionFailure);
+  return Object.hash(runtimeType,_this.pet,_this.mode,_this.catalog,const DeepCollectionEquality().hash(_this.candidates),_this.filters,_this.defaultDistanceKm,_this.newMatch,_this.hasMore,_this.busy,_this.loadFailure,_this.actionFailure);
 }
 
 @override
 String toString() {
   final _this = this as DiscoveryState;
-  return 'DiscoveryState(pet: ${_this.pet}, mode: ${_this.mode}, catalog: ${_this.catalog}, candidates: ${_this.candidates}, filters: ${_this.filters}, defaultDistanceKm: ${_this.defaultDistanceKm}, page: ${_this.page}, hasMore: ${_this.hasMore}, busy: ${_this.busy}, loadFailure: ${_this.loadFailure}, actionFailure: ${_this.actionFailure})';
+  return 'DiscoveryState(pet: ${_this.pet}, mode: ${_this.mode}, catalog: ${_this.catalog}, candidates: ${_this.candidates}, filters: ${_this.filters}, defaultDistanceKm: ${_this.defaultDistanceKm}, newMatch: ${_this.newMatch}, hasMore: ${_this.hasMore}, busy: ${_this.busy}, loadFailure: ${_this.loadFailure}, actionFailure: ${_this.actionFailure})';
 }
 
 
@@ -51,11 +51,11 @@ abstract mixin class $DiscoveryStateCopyWith<$Res>  {
   factory $DiscoveryStateCopyWith(DiscoveryState value, $Res Function(DiscoveryState) _then) = _$DiscoveryStateCopyWithImpl;
 @useResult
 $Res call({
- Pet? pet, PetMode? mode, PetCatalog? catalog, List<Candidate>? candidates, DiscoveryFilters filters, int defaultDistanceKm, int page, bool hasMore, bool busy, Failure? loadFailure, Failure? actionFailure
+ Pet? pet, PetMode? mode, PetCatalog? catalog, List<Candidate>? candidates, DiscoveryFilters filters, int defaultDistanceKm, PetMatch? newMatch, bool hasMore, bool busy, Failure? loadFailure, Failure? actionFailure
 });
 
 
-$PetCopyWith<$Res>? get pet;$DiscoveryFiltersCopyWith<$Res> get filters;
+$PetCopyWith<$Res>? get pet;$DiscoveryFiltersCopyWith<$Res> get filters;$PetMatchCopyWith<$Res>? get newMatch;
 
 }
 /// @nodoc
@@ -68,7 +68,7 @@ class _$DiscoveryStateCopyWithImpl<$Res>
 
 /// Create a copy of DiscoveryState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pet = freezed,Object? mode = freezed,Object? catalog = freezed,Object? candidates = freezed,Object? filters = null,Object? defaultDistanceKm = null,Object? page = null,Object? hasMore = null,Object? busy = null,Object? loadFailure = freezed,Object? actionFailure = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pet = freezed,Object? mode = freezed,Object? catalog = freezed,Object? candidates = freezed,Object? filters = null,Object? defaultDistanceKm = null,Object? newMatch = freezed,Object? hasMore = null,Object? busy = null,Object? loadFailure = freezed,Object? actionFailure = freezed,}) {
   return _then(DiscoveryState(
 pet: freezed == pet ? _self.pet : pet // ignore: cast_nullable_to_non_nullable
 as Pet?,mode: freezed == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
@@ -76,8 +76,8 @@ as PetMode?,catalog: freezed == catalog ? _self.catalog : catalog // ignore: cas
 as PetCatalog?,candidates: freezed == candidates ? _self.candidates : candidates // ignore: cast_nullable_to_non_nullable
 as List<Candidate>?,filters: null == filters ? _self.filters : filters // ignore: cast_nullable_to_non_nullable
 as DiscoveryFilters,defaultDistanceKm: null == defaultDistanceKm ? _self.defaultDistanceKm : defaultDistanceKm // ignore: cast_nullable_to_non_nullable
-as int,page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
-as int,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
+as int,newMatch: freezed == newMatch ? _self.newMatch : newMatch // ignore: cast_nullable_to_non_nullable
+as PetMatch?,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
 as bool,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,loadFailure: freezed == loadFailure ? _self.loadFailure : loadFailure // ignore: cast_nullable_to_non_nullable
 as Failure?,actionFailure: freezed == actionFailure ? _self.actionFailure : actionFailure // ignore: cast_nullable_to_non_nullable
@@ -104,6 +104,18 @@ $DiscoveryFiltersCopyWith<$Res> get filters {
   
   return $DiscoveryFiltersCopyWith<$Res>(_self.filters, (value) {
     return _then(_self.copyWith(filters: value));
+  });
+}/// Create a copy of DiscoveryState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PetMatchCopyWith<$Res>? get newMatch {
+    if (_self.newMatch == null) {
+    return null;
+  }
+
+  return $PetMatchCopyWith<$Res>(_self.newMatch!, (value) {
+    return _then(_self.copyWith(newMatch: value));
   });
 }
 }
@@ -187,10 +199,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Pet? pet,  PetMode? mode,  PetCatalog? catalog,  List<Candidate>? candidates,  DiscoveryFilters filters,  int defaultDistanceKm,  int page,  bool hasMore,  bool busy,  Failure? loadFailure,  Failure? actionFailure)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Pet? pet,  PetMode? mode,  PetCatalog? catalog,  List<Candidate>? candidates,  DiscoveryFilters filters,  int defaultDistanceKm,  PetMatch? newMatch,  bool hasMore,  bool busy,  Failure? loadFailure,  Failure? actionFailure)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DiscoveryState() when $default != null:
-return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filters,_that.defaultDistanceKm,_that.page,_that.hasMore,_that.busy,_that.loadFailure,_that.actionFailure);case _:
+return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filters,_that.defaultDistanceKm,_that.newMatch,_that.hasMore,_that.busy,_that.loadFailure,_that.actionFailure);case _:
   return orElse();
 
 }
@@ -208,10 +220,10 @@ return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filter
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Pet? pet,  PetMode? mode,  PetCatalog? catalog,  List<Candidate>? candidates,  DiscoveryFilters filters,  int defaultDistanceKm,  int page,  bool hasMore,  bool busy,  Failure? loadFailure,  Failure? actionFailure)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Pet? pet,  PetMode? mode,  PetCatalog? catalog,  List<Candidate>? candidates,  DiscoveryFilters filters,  int defaultDistanceKm,  PetMatch? newMatch,  bool hasMore,  bool busy,  Failure? loadFailure,  Failure? actionFailure)  $default,) {final _that = this;
 switch (_that) {
 case _DiscoveryState():
-return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filters,_that.defaultDistanceKm,_that.page,_that.hasMore,_that.busy,_that.loadFailure,_that.actionFailure);case _:
+return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filters,_that.defaultDistanceKm,_that.newMatch,_that.hasMore,_that.busy,_that.loadFailure,_that.actionFailure);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -228,10 +240,10 @@ return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filter
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Pet? pet,  PetMode? mode,  PetCatalog? catalog,  List<Candidate>? candidates,  DiscoveryFilters filters,  int defaultDistanceKm,  int page,  bool hasMore,  bool busy,  Failure? loadFailure,  Failure? actionFailure)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Pet? pet,  PetMode? mode,  PetCatalog? catalog,  List<Candidate>? candidates,  DiscoveryFilters filters,  int defaultDistanceKm,  PetMatch? newMatch,  bool hasMore,  bool busy,  Failure? loadFailure,  Failure? actionFailure)?  $default,) {final _that = this;
 switch (_that) {
 case _DiscoveryState() when $default != null:
-return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filters,_that.defaultDistanceKm,_that.page,_that.hasMore,_that.busy,_that.loadFailure,_that.actionFailure);case _:
+return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filters,_that.defaultDistanceKm,_that.newMatch,_that.hasMore,_that.busy,_that.loadFailure,_that.actionFailure);case _:
   return null;
 
 }
@@ -243,7 +255,7 @@ return $default(_that.pet,_that.mode,_that.catalog,_that.candidates,_that.filter
 
 
 class _DiscoveryState implements DiscoveryState {
-  const _DiscoveryState({this.pet, this.mode, this.catalog,  List<Candidate>? candidates, this.filters = const DiscoveryFilters(), this.defaultDistanceKm = 50, this.page = 1, this.hasMore = false, this.busy = false, this.loadFailure, this.actionFailure}): _candidates = candidates;
+  const _DiscoveryState({this.pet, this.mode, this.catalog,  List<Candidate>? candidates, this.filters = const DiscoveryFilters(), this.defaultDistanceKm = 50, this.newMatch, this.hasMore = false, this.busy = false, this.loadFailure, this.actionFailure}): _candidates = candidates;
   
 
 @override final  Pet? pet;
@@ -260,7 +272,7 @@ class _DiscoveryState implements DiscoveryState {
 
 @override@JsonKey() final  DiscoveryFilters filters;
 @override@JsonKey() final  int defaultDistanceKm;
-@override@JsonKey() final  int page;
+@override final  PetMatch? newMatch;
 @override@JsonKey() final  bool hasMore;
 @override@JsonKey() final  bool busy;
 @override final  Failure? loadFailure;
@@ -276,18 +288,18 @@ _$DiscoveryStateCopyWith<_DiscoveryState> get copyWith => __$DiscoveryStateCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DiscoveryState&&(identical(other.pet, pet) || other.pet == pet)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.catalog, catalog) || other.catalog == catalog)&&const DeepCollectionEquality().equals(other.candidates, _candidates)&&(identical(other.filters, filters) || other.filters == filters)&&(identical(other.defaultDistanceKm, defaultDistanceKm) || other.defaultDistanceKm == defaultDistanceKm)&&(identical(other.page, page) || other.page == page)&&(identical(other.hasMore, hasMore) || other.hasMore == hasMore)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.loadFailure, loadFailure) || other.loadFailure == loadFailure)&&(identical(other.actionFailure, actionFailure) || other.actionFailure == actionFailure));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DiscoveryState&&(identical(other.pet, pet) || other.pet == pet)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.catalog, catalog) || other.catalog == catalog)&&const DeepCollectionEquality().equals(other.candidates, _candidates)&&(identical(other.filters, filters) || other.filters == filters)&&(identical(other.defaultDistanceKm, defaultDistanceKm) || other.defaultDistanceKm == defaultDistanceKm)&&(identical(other.newMatch, newMatch) || other.newMatch == newMatch)&&(identical(other.hasMore, hasMore) || other.hasMore == hasMore)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.loadFailure, loadFailure) || other.loadFailure == loadFailure)&&(identical(other.actionFailure, actionFailure) || other.actionFailure == actionFailure));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pet,mode,catalog,const DeepCollectionEquality().hash(_candidates),filters,defaultDistanceKm,page,hasMore,busy,loadFailure,actionFailure);
+    return Object.hash(runtimeType,pet,mode,catalog,const DeepCollectionEquality().hash(_candidates),filters,defaultDistanceKm,newMatch,hasMore,busy,loadFailure,actionFailure);
 }
 
 @override
 String toString() {
-    return 'DiscoveryState(pet: $pet, mode: $mode, catalog: $catalog, candidates: $candidates, filters: $filters, defaultDistanceKm: $defaultDistanceKm, page: $page, hasMore: $hasMore, busy: $busy, loadFailure: $loadFailure, actionFailure: $actionFailure)';
+    return 'DiscoveryState(pet: $pet, mode: $mode, catalog: $catalog, candidates: $candidates, filters: $filters, defaultDistanceKm: $defaultDistanceKm, newMatch: $newMatch, hasMore: $hasMore, busy: $busy, loadFailure: $loadFailure, actionFailure: $actionFailure)';
 }
 
 
@@ -298,11 +310,11 @@ abstract mixin class _$DiscoveryStateCopyWith<$Res> implements $DiscoveryStateCo
   factory _$DiscoveryStateCopyWith(_DiscoveryState value, $Res Function(_DiscoveryState) _then) = __$DiscoveryStateCopyWithImpl;
 @override @useResult
 $Res call({
- Pet? pet, PetMode? mode, PetCatalog? catalog, List<Candidate>? candidates, DiscoveryFilters filters, int defaultDistanceKm, int page, bool hasMore, bool busy, Failure? loadFailure, Failure? actionFailure
+ Pet? pet, PetMode? mode, PetCatalog? catalog, List<Candidate>? candidates, DiscoveryFilters filters, int defaultDistanceKm, PetMatch? newMatch, bool hasMore, bool busy, Failure? loadFailure, Failure? actionFailure
 });
 
 
-@override $PetCopyWith<$Res>? get pet;@override $DiscoveryFiltersCopyWith<$Res> get filters;
+@override $PetCopyWith<$Res>? get pet;@override $DiscoveryFiltersCopyWith<$Res> get filters;@override $PetMatchCopyWith<$Res>? get newMatch;
 
 }
 /// @nodoc
@@ -315,7 +327,7 @@ class __$DiscoveryStateCopyWithImpl<$Res>
 
 /// Create a copy of DiscoveryState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pet = freezed,Object? mode = freezed,Object? catalog = freezed,Object? candidates = freezed,Object? filters = null,Object? defaultDistanceKm = null,Object? page = null,Object? hasMore = null,Object? busy = null,Object? loadFailure = freezed,Object? actionFailure = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pet = freezed,Object? mode = freezed,Object? catalog = freezed,Object? candidates = freezed,Object? filters = null,Object? defaultDistanceKm = null,Object? newMatch = freezed,Object? hasMore = null,Object? busy = null,Object? loadFailure = freezed,Object? actionFailure = freezed,}) {
   return _then(_DiscoveryState(
 pet: freezed == pet ? _self.pet : pet // ignore: cast_nullable_to_non_nullable
 as Pet?,mode: freezed == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
@@ -323,8 +335,8 @@ as PetMode?,catalog: freezed == catalog ? _self.catalog : catalog // ignore: cas
 as PetCatalog?,candidates: freezed == candidates ? _self._candidates : candidates // ignore: cast_nullable_to_non_nullable
 as List<Candidate>?,filters: null == filters ? _self.filters : filters // ignore: cast_nullable_to_non_nullable
 as DiscoveryFilters,defaultDistanceKm: null == defaultDistanceKm ? _self.defaultDistanceKm : defaultDistanceKm // ignore: cast_nullable_to_non_nullable
-as int,page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
-as int,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
+as int,newMatch: freezed == newMatch ? _self.newMatch : newMatch // ignore: cast_nullable_to_non_nullable
+as PetMatch?,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
 as bool,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,loadFailure: freezed == loadFailure ? _self.loadFailure : loadFailure // ignore: cast_nullable_to_non_nullable
 as Failure?,actionFailure: freezed == actionFailure ? _self.actionFailure : actionFailure // ignore: cast_nullable_to_non_nullable
@@ -352,6 +364,18 @@ $DiscoveryFiltersCopyWith<$Res> get filters {
   
   return $DiscoveryFiltersCopyWith<$Res>(_self.filters, (value) {
     return _then(_self.copyWith(filters: value));
+  });
+}/// Create a copy of DiscoveryState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PetMatchCopyWith<$Res>? get newMatch {
+    if (_self.newMatch == null) {
+    return null;
+  }
+
+  return $PetMatchCopyWith<$Res>(_self.newMatch!, (value) {
+    return _then(_self.copyWith(newMatch: value));
   });
 }
 }

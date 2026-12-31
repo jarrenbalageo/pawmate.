@@ -55,13 +55,13 @@ class PhotoStorage
         }
     }
 
-    public function response(?string $path): StreamedResponse
+    public function response(?string $path, string $cache = 'private, max-age=86400'): StreamedResponse
     {
         abort_unless($path && $this->disk()->exists($path), 404);
 
         return $this->disk()->response($path, null, [
             'Content-Type' => 'image/jpeg',
-            'Cache-Control' => 'private, max-age=86400',
+            'Cache-Control' => $cache,
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

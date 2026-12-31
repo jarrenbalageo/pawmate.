@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/result.dart';
+import '../../../../core/media/photo_picker.dart';
 import '../../domain/pet.dart';
 import '../../domain/pet_repository.dart';
 
@@ -20,9 +21,10 @@ abstract class PetsState with _$PetsState {
 
 /// Shared by the list and detail screens so both stay in sync.
 class PetsCubit extends Cubit<PetsState> {
-  PetsCubit(this._repository) : super(const PetsState());
+  PetsCubit(this._repository, [this._picker]) : super(const PetsState());
 
   final PetRepository _repository;
+  final PhotoPicker? _picker;
   int _generation = 0;
 
   Future<void> load() async {
@@ -64,6 +66,45 @@ class PetsCubit extends Cubit<PetsState> {
 
   Future<void> shareRecord(String id, String recordId, bool share) =>
       _act(id, () => _repository.shareHealthRecord(recordId, share), upsert);
+
+  Future<bool> updateRecord(String id, HealthRecord record) =>
+      _act(id, () => _repository.updateHealthRecord(record), upsert);
+
+  Future<bool> removeRecord(String id, String recordId) =>
+      _act(id, () => _repository.removeHealthRecord(id, recordId), upsert);
+
+  Future<void> addDocument(String id, String recordId) async {
+    if (state.busy.contains(id) || _picker == null) return;
+    switch (await _picker.pick()) {
+      case Ok(value: final bytes?):
+        await _act(
+          id,
+          () => _repository.addRecordDocument(recordId, bytes),
+          upsert,
+        );
+      case Err(:final failure):
+        if (!isClosed) emit(state.copyWith(actionFailure: failure));
+      case Ok():
+        break;
+    }
+  }
+
+  Future<void> removeDocument(String id, String recordId, String documentId) =>
+      _act(
+        id,
+        () => _repository.removeRecordDocument(recordId, documentId),
+        upsert,
+      );
+
+  Future<void> requestVerification(String id, String recordId) =>
+      _act(id, () => _repository.requestVerification(id, recordId), upsert);
+
+  /// Falls back to [current] so editing still works offline.
+  Future<List<String>> recordTypes(String current) async =>
+      (await _repository.catalog()).fold(
+        (_) => [current],
+        (c) => c.choices('record_type'),
+      );
 
   Future<void> setStatus(String id, PetStatus status) =>
       _act(id, () => _repository.setStatus(id, status), upsert);
