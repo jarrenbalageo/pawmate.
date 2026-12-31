@@ -646,6 +646,10 @@ class DiscoveryTest extends TestCase
         $count = Pet::count();
         $this->seed(DemoSeeder::class);
         $this->assertSame($count, Pet::count());
+        $this->assertDatabaseCount('reports', 3);
+        $this->assertSame(3, DB::table('pet_photos')->where('moderation_status', 'pending')->count());
+        $this->assertSame(3, Verification::whereIn('status', Verification::OPEN)->count());
+        $this->assertSame(1, Verification::where('status', 'verified')->count());
 
         $demo = User::where('email', 'demo@example.com')->first();
         Sanctum::actingAs($demo);

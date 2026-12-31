@@ -114,6 +114,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
     ),
   );
 
+  bool get _largeText => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
   Widget _content(DiscoveryState state, List<Pet> all) {
     final pet = state.pet!;
     final mode = state.mode!;
@@ -154,7 +156,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ),
               ),
             ),
-            if (!pet.hasLocation && state.candidates != null)
+            // At large text sizes the deck needs the room; Filters has the same action.
+            if (!pet.hasLocation && state.candidates != null && !_largeText)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Padding(
@@ -208,7 +211,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.sm,
         children: [
-          if (MediaQuery.textScalerOf(context).scale(1) < 1.5)
+          if (!_largeText)
             AppBanner(
               tone: mode == PetMode.breeding ? AppTone.info : mode.tone,
               icon: mode.icon,

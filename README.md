@@ -16,7 +16,7 @@ php artisan serve
 php artisan test
 ```
 
-For sample pets around Baguio, run `php artisan db:seed --class=DemoSeeder` and sign in as `demo@example.com`. Rerun it after activating your own pet so some demo pets like it. The password is in `api/database/seeders/DemoSeeder.php`.
+For sample pets around Baguio, run `php artisan db:seed --class=DemoSeeder` and sign in as `demo@example.com`. It also fills the admin queues with sample reports, pending photos, and verification requests. Rerun it after activating your own pet so some demo pets like it. The password is in `api/database/seeders/DemoSeeder.php`.
 
 Locally, verification and reset codes are written to `api/storage/logs/laravel.log`.
 
@@ -61,5 +61,8 @@ The app is connected to the Firebase project `pawmate-7c52a`. Its client config 
 For the API to send push, generate a private key under Project settings > Service accounts in the Firebase console and save it as `api/storage/app/private/fcm.json`, which git ignores. Set `FCM_CREDENTIALS` to use another path. Without the key, the app still shows in-app alerts.
 
 iOS also needs the Push Notifications capability in Xcode and an APNs key uploaded to Firebase.
+
+## CI
+`.github/workflows/ci.yml` runs the API tests, Flutter checks, and admin build on every pull request and push to `main`.
 
 See `docs/api.md` for the API contract and `docs/decisions.md` for assumptions and open items.
