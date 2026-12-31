@@ -21,7 +21,7 @@ void main() {
     expect(guard(out, AppRoutes.newPet), AppRoutes.welcome);
     expect(guard(out, AppRoutes.consent), AppRoutes.welcome);
     expect(guard(out, '/missing'), isNull);
-    expect(guard(ready, AppRoutes.login), AppRoutes.myPets);
+    expect(guard(ready, AppRoutes.login), AppRoutes.discover);
     expect(guard(ready, AppRoutes.pet('1')), isNull);
     expect(guard(ready, AppRoutes.policy('terms')), isNull);
     expect(
@@ -155,7 +155,7 @@ void main() {
     await pumpApp(tester, repo: repo);
     expect(find.text('You’re offline'), findsOneWidget);
     await tapOn(tester, find.text('Try again'));
-    expect(find.text('Add your first pet'), findsOneWidget);
+    expect(find.text('No active pets'), findsOneWidget);
   });
 
   testWidgets('shell switches between tabs', (tester) async {
@@ -166,10 +166,10 @@ void main() {
     );
     await tapOn(tester, tab(AppTab.discover));
     expect(find.text('No active pets'), findsOneWidget);
-    for (final t in [AppTab.matches, AppTab.messages]) {
-      await tapOn(tester, tab(t));
-      expect(find.text('${t.label} is coming soon'), findsOneWidget);
-    }
+    await tapOn(tester, tab(AppTab.matches));
+    expect(find.text('No matches yet'), findsOneWidget);
+    await tapOn(tester, tab(AppTab.messages));
+    expect(find.text('Messages is coming soon'), findsOneWidget);
     await tapOn(tester, tab(AppTab.profile));
     expect(find.text('Sam'), findsOneWidget);
   });

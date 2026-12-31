@@ -34,7 +34,7 @@ Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Autho
 - Tokens expire after 30 days.
 - Consent types: `terms`, `privacy`, `community_rules`, `animal_welfare` (required) and `health_records` (optional).
 
-Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `pet_not_discoverable`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
+Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `pet_not_discoverable`, `candidate_unavailable`, `already_swiped`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
 
 ### Owner and pets
 These require a verified email and current consents (`account:consented`). Every pet route is owner-only.
@@ -85,11 +85,25 @@ Requires `account:consented`.
 - A candidate includes its public details, shared records, and `compatibility: { status, factors, warnings, disclaimer }`. See `api/app/Http/Resources/CandidateResource.php`.
 - `status` is `profile_fit`, `more_info`, or `vet_review`. `distance_km` is rounded, and null unless the other owner shares approximate distance.
 
+Pets already swiped or matched in that mode are left out, so fetch page 1 again for more.
+
+### Matching
+Requires `account:consented`.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | `/swipes` | `pet_id`, `target_pet_id`, `mode`, `action` (`like` or `pass`) | 200 `{ action, match }` |
+| GET | `/matches?mode=&page=` | | 200 paginated matches, newest first |
+| GET | `/matches/{match}` | | 200 `match` |
+| POST | `/matches/{match}/unmatch` | | 204 |
+
+- `match` is `{ id, mode, matched_at, pet: { id, name }, candidate }`. `POST /swipes` returns null unless the like is mutual.
+- Swipes are final. Repeating the same action is safe; a different one returns `already_swiped`.
+
 ## Planned
 All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
 
-- **Matching:** `POST /swipes`, `GET /matches`, `GET /matches/{match}`
 - **Messaging:** `GET /conversations`, `GET|POST /conversations/{conversation}/messages`, `POST /conversations/{conversation}/read`, `POST|DELETE /device-tokens`
 - **Records:** `POST /health-records/{record}/documents`, `POST /pets/{pet}/verification-requests`
-- **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `POST /matches/{match}/unmatch`, `DELETE /me`, `POST /me/export`
+- **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `DELETE /me`, `POST /me/export`
 - **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`

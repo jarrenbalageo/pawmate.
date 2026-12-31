@@ -6,9 +6,9 @@
 - Features with data use `data`, `domain`, and `presentation`. UI-only onboarding has only `presentation`.
 
 ## Status
-Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, and discovery with filters and compatibility explanations.
+Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, discovery with filters and compatibility explanations, and swiping with mutual matching.
 
-Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
+Not built: Messages. Signed-in users land on Discover.
 
 ## Assumptions
 - The product name is **Pawmate**, set in `AppBrand` (`lib/core/config/app_config.dart`) and the platform manifests.
@@ -37,7 +37,6 @@ Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 - CRUD features call repositories directly from cubits, without pass-through use cases.
 
 ### Discovery
-- Discovery is a browsable list. Like and pass arrive with matching, so no placeholder buttons are shown.
 - Each result carries its full detail, which replaces a separate `/recommendations` endpoint.
 - Device location is optional. Without it on either side, pets match on the city name. The default radius is 50 km.
 - Owners who share only their city are matched on a coarser grid of about 11 km, and their distance is hidden.
@@ -46,6 +45,14 @@ Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 - `eligibility_rules` apply only once reviewed. Supported keys: `min_age_months` and `max_age_months` (`{"months": n}`) and `same_breed_only`. Other keys produce a review warning. Breeding always asks for more information because relatedness can't be assessed.
 - Ranking weights are internal and provisional. Playdate favors shared availability and similar activity and size. Companion favors shared temperament and socialization.
 - `DemoSeeder` adds local sample owners and pets around Baguio.
+
+### Matching
+- Swipes are final and there is no undo. Unmatched pairs stay out of each other's discovery for that mode.
+- A swipe rechecks species, blocks, and eligibility, but ignores the viewer's own filters.
+- A match is hidden while the other pet is inactive or blocked, either side has the mode off, or the pair is no longer eligible. It returns when that changes.
+- Likes received stay hidden until they become a match.
+- "Say hello", unread counts, and notifications wait for messaging. Reporting waits for the safety phase.
+- Rerunning `DemoSeeder` makes about half the eligible demo pets like each real pet.
 
 ## TODO
 - Move photos to object storage and add a moderation workflow before launch.
@@ -60,6 +67,5 @@ Not built: liking, Matches, and Messages. Signed-in users land on My Pets.
 - Veterinary-reviewed eligibility rules. Until then, show "insufficient data for a breeding assessment".
 - Pedigree and breeding history in the MVP (proposed: "Not provided").
 - Mapping between record sources, verification states, and UI labels.
-- Whether undo exists (proposed: no).
 - Whether the provisional Companion ranking is the right distinction from Playdate mode.
 - Provider for phone and identity verification.

@@ -4,7 +4,10 @@ namespace Database\Seeders;
 
 use App\Models\Pet;
 use App\Models\User;
+use App\Services\DiscoveryService;
+use App\Services\MatchingService;
 use App\Services\PhotoStorage;
+use App\Support\PetOptions;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +35,7 @@ class DemoSeeder extends Seeder
         ['Lea', 'Nala', 'cat', 'Siamese', 'female', 24, 'small', 'moderate', ['affectionate', 'curious'], 16.385, 120.580],
     ];
 
-    public function run(PhotoStorage $photos): void
+    public function run(PhotoStorage $photos, DiscoveryService $discovery, MatchingService $matching): void
     {
         if (! app()->environment('local', 'testing')) {
             $this->command?->warn('DemoSeeder only runs locally.');
@@ -67,11 +70,38 @@ class DemoSeeder extends Seeder
             }
             $pet->forceFill(['profile_status' => 'active'])->save();
         }
+
+        $this->likeRealPets($discovery, $matching);
+    }
+
+    /** About half the demo pets like each real pet, so a match can be tried from one account. */
+    private function likeRealPets(DiscoveryService $discovery, MatchingService $matching): void
+    {
+        $emails = array_map(fn ($p) => $this->email($p[0]), self::PETS);
+        $demoOwners = User::whereIn('email', $emails)->pluck('id');
+        $demoPets = Pet::whereIn('owner_id', $demoOwners)->where('profile_status', 'active')->get();
+
+        foreach (Pet::whereNotIn('owner_id', $demoOwners)->where('profile_status', 'active')->get() as $real) {
+            foreach (PetOptions::MODES as $mode) {
+                $eligible = $demoPets->filter(fn (Pet $demo) => $discovery->pair($demo, $real->id, $mode))->values();
+                foreach ($eligible as $i => $demo) {
+                    $decided = DB::table('swipes')->where(['pet_id' => $demo->id, 'target_pet_id' => $real->id, 'mode' => $mode])->exists();
+                    if ($i % 2 === 0 && ! $decided) {
+                        $matching->swipe($demo, $real->id, $mode, 'like');
+                    }
+                }
+            }
+        }
+    }
+
+    private function email(string $name): string
+    {
+        return $name === 'Demo Owner' ? 'demo@example.com' : strtolower($name).'@example.com';
     }
 
     private function owner(string $name, bool $approximate): User
     {
-        $email = $name === 'Demo Owner' ? 'demo@example.com' : strtolower($name).'@example.com';
+        $email = $this->email($name);
         if ($user = User::where('email', $email)->first()) {
             return $user;
         }

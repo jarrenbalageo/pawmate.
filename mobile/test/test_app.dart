@@ -11,6 +11,7 @@ import 'package:pawmate/core/errors/result.dart';
 import 'package:pawmate/core/media/photo_picker.dart';
 import 'package:pawmate/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:pawmate/features/discovery/domain/discovery.dart';
+import 'package:pawmate/features/matches/domain/pet_match.dart';
 import 'package:pawmate/features/owner_profile/domain/owner_profile.dart';
 import 'package:pawmate/features/pets/domain/pet.dart';
 import 'package:pawmate/features/pets/domain/pet_catalog.dart';
@@ -229,6 +230,8 @@ Future<FakeAuthRepository> pumpApp(
   FakeAuthRepository? repo,
   FakePetRepository? pets,
   FakeDiscoveryRepository? discovery,
+  FakeMatchRepository? matches,
+  bool onMyPets = false,
   Size size = const Size(390, 844),
   Key? boundary,
 }) async {
@@ -252,6 +255,7 @@ Future<FakeAuthRepository> pumpApp(
   await swap<PhotoPicker>(FakePicker());
   await swap<DiscoveryRepository>(discovery ?? FakeDiscoveryRepository());
   await swap<LocationSource>(FakeLocationSource());
+  await swap<MatchRepository>(matches ?? FakeMatchRepository());
   addTearDown(di.reset);
   await tester.pumpWidget(
     RepaintBoundary(
@@ -260,6 +264,7 @@ Future<FakeAuthRepository> pumpApp(
     ),
   );
   await tester.pumpAndSettle();
+  if (onMyPets) await tapOn(tester, find.text('My Pets'));
   return auth;
 }
 
@@ -357,5 +362,59 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   Future<Result<Pet>> saveLocation(String petId, Coordinates at) async {
     located = at;
     return Ok(completePet.copyWith(hasLocation: true));
+  }
+}
+
+PetMatch testMatch([Candidate c = testCandidate]) => PetMatch(
+  id: 'm-${c.id}',
+  mode: PetMode.playdate,
+  matchedAt: DateTime(2026, 12, 30),
+  petId: 'p1',
+  petName: 'Bantay',
+  candidate: c,
+);
+
+class FakeMatchRepository implements MatchRepository {
+  FakeMatchRepository({this.likedBy = const {}, List<PetMatch>? matches})
+    : matches = [...?matches];
+
+  final Set<String> likedBy;
+  final List<PetMatch> matches;
+  final swipes = <String, SwipeAction>{};
+  Failure? nextFailure;
+
+  @override
+  Future<Result<PetMatch?>> swipe(
+    String petId,
+    String targetId,
+    PetMode mode,
+    SwipeAction action,
+  ) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) return Err(failure);
+    swipes[targetId] = action;
+    if (action == SwipeAction.pass || !likedBy.contains(targetId)) {
+      return const Ok(null);
+    }
+    final m = testMatch();
+    matches.add(m);
+    return Ok(m);
+  }
+
+  @override
+  Future<Result<MatchPage>> list(PetMode? mode, int page) async => Ok((
+    matches: matches.where((m) => mode == null || m.mode == mode).toList(),
+    hasMore: false,
+  ));
+
+  @override
+  Future<Result<PetMatch>> get(String id) async =>
+      Ok(matches.firstWhere((m) => m.id == id));
+
+  @override
+  Future<Result<void>> unmatch(String id) async {
+    matches.removeWhere((m) => m.id == id);
+    return const Ok(null);
   }
 }

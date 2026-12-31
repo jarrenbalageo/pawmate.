@@ -19,6 +19,9 @@ abstract final class AppRoutes {
   static const myPets = '/my-pets';
   static const profile = '/profile';
 
+  static const matchDetails = '/match';
+  static String match(String id) => '$matchDetails/$id';
+
   static const candidates = '/candidates';
   static String candidate(String id) => '$candidates/$id';
 

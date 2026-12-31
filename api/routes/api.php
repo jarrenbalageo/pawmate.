@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\DiscoveryController;
+use App\Http\Controllers\Api\MatchController;
 use App\Http\Controllers\Api\PetController;
 use App\Http\Controllers\Api\PetDetailsController;
 use App\Http\Controllers\Api\ProfileController;
@@ -66,6 +67,13 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 });
 
             Route::patch('health-records/{record}', [PetDetailsController::class, 'updateRecord'])->whereUuid('record');
+
+            Route::controller(MatchController::class)->whereUuid('match')->group(function () {
+                Route::post('swipes', 'swipe');
+                Route::get('matches', 'index');
+                Route::get('matches/{match}', 'show');
+                Route::post('matches/{match}/unmatch', 'unmatch');
+            });
 
             Route::controller(DiscoveryController::class)->group(function () {
                 Route::get('discovery', 'index');

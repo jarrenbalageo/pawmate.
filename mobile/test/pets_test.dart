@@ -122,6 +122,7 @@ void main() {
     final pets = FakePetRepository();
     await pumpApp(
       tester,
+      onMyPets: true,
       repo: FakeAuthRepository(user: testUser),
       pets: pets,
     );
@@ -176,6 +177,7 @@ void main() {
     final pets = FakePetRepository([completePet]);
     await pumpApp(
       tester,
+      onMyPets: true,
       repo: FakeAuthRepository(user: testUser),
       pets: pets,
     );
@@ -204,6 +206,7 @@ void main() {
       ..nextFailure = const NetworkFailure();
     await pumpApp(
       tester,
+      onMyPets: true,
       repo: FakeAuthRepository(user: testUser),
       pets: pets,
     );
@@ -214,6 +217,7 @@ void main() {
   testWidgets('edits the owner profile', (tester) async {
     final auth = await pumpApp(
       tester,
+      onMyPets: true,
       repo: FakeAuthRepository(user: testUser),
     );
     await tapOn(tester, find.text('Profile'));
@@ -230,6 +234,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpApp(
       tester,
+      onMyPets: true,
       repo: FakeAuthRepository(user: testUser),
       pets: FakePetRepository([completePet]),
       size: const Size(320, 568),

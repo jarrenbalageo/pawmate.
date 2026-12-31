@@ -103,7 +103,7 @@ DiscoveryPage discoveryPageFromJson(Json j) {
   final filters = Map.of(prefs['filters'] as Json);
   final breeds = (filters.remove('breed_ids') as List?) ?? const [];
   return (
-    candidates: [for (final c in _list(j['data'])) _candidate(c)],
+    candidates: [for (final c in _list(j['data'])) candidateFromJson(c)],
     hasMore: (j['current_page'] as int) < (j['last_page'] as int),
     defaultDistanceKm: j['default_distance_km'] as int,
     filters: DiscoveryFilters(
@@ -116,7 +116,7 @@ DiscoveryPage discoveryPageFromJson(Json j) {
   );
 }
 
-Candidate _candidate(Json j) {
+Candidate candidateFromJson(Json j) {
   final owner = j['owner'] as Json;
   final fit = j['compatibility'] as Json;
   return Candidate(

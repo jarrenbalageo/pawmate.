@@ -16,7 +16,7 @@ php artisan serve
 php artisan test
 ```
 
-For sample pets around Baguio, run `php artisan db:seed --class=DemoSeeder` and sign in as `demo@example.com`. The password is in `api/database/seeders/DemoSeeder.php`.
+For sample pets around Baguio, run `php artisan db:seed --class=DemoSeeder` and sign in as `demo@example.com`. Rerun it after activating your own pet so some demo pets like it. The password is in `api/database/seeders/DemoSeeder.php`.
 
 Locally, verification and reset codes are written to `api/storage/logs/laravel.log`.
 

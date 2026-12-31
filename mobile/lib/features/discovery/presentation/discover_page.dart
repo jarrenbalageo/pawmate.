@@ -4,19 +4,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../app/theme/app_spacing.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
 import '../../../core/widgets/form_parts.dart';
+import '../../matches/domain/pet_match.dart';
+import '../../matches/presentation/match_moment.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/bloc/pets_cubit.dart';
 import '../../pets/presentation/pet_labels.dart';
 import '../domain/discovery.dart';
 import 'candidate_page.dart';
-import 'candidate_widgets.dart';
 import 'discovery_cubit.dart';
 import 'filter_sheet.dart';
+import 'swipe_deck.dart';
 
 class DiscoverPage extends StatefulWidget {
   const DiscoverPage({super.key});
@@ -51,6 +52,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(s.actionFailure.summary!)));
           _cubit.clearActionFailure();
+        },
+      ),
+      BlocListener<DiscoveryCubit, DiscoveryState>(
+        listenWhen: (a, b) => b.newMatch != null && a.newMatch != b.newMatch,
+        listener: (context, s) async {
+          final router = GoRouter.of(context);
+          _cubit.clearMatch();
+          final view = await showMatchMoment(
+            context,
+            s.newMatch!,
+            ownPhoto: s.pet?.photos.firstOrNull?.thumbnailUrl,
+          );
+          if (view) router.go(AppRoutes.matches);
         },
       ),
     ],
@@ -113,7 +127,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           children: [
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.3,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.2,
               ),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
@@ -139,127 +153,92 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ),
               ),
             ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _cubit.load,
-                child: CustomScrollView(
-                  key: ValueKey('${pet.id}.${mode.name}'),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.page,
-                        AppSpacing.sm,
-                        AppSpacing.page,
-                        AppSpacing.md,
-                      ),
-                      sliver: SliverList.list(
-                        children: [
-                          if (candidates.isNotEmpty) ...[
-                            AppBanner(
-                              tone: mode == PetMode.breeding
-                                  ? AppTone.info
-                                  : mode.tone,
-                              icon: mode.icon,
-                              message: switch (mode) {
-                                PetMode.breeding => 'Results compare profiles only. Consult a veterinarian before breeding.',
-                                PetMode.playdate =>
-                                  'Meet somewhere public and supervise play.',
-                                PetMode.companion =>
-                                  'Arrange a gradual, supervised introduction.',
-                              },
-                            ),
-                          ],
-                          if (!pet.hasLocation && state.candidates != null)
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: TextButton.icon(
-                                onPressed: state.busy
-                                    ? null
-                                    : _cubit.useMyLocation,
-                                icon: const Icon(Icons.my_location_rounded),
-                                label: Text(
-                                  state.busy
-                                      ? 'Please wait…'
-                                      : 'Use my location to search nearby',
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+            if (!pet.hasLocation && state.candidates != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: TextButton.icon(
+                    onPressed: state.busy ? null : _cubit.useMyLocation,
+                    icon: const Icon(Icons.my_location_rounded),
+                    label: Text(
+                      state.busy
+                          ? 'Please wait…'
+                          : 'Use my location to search nearby',
                     ),
-                    if (state.loadFailure case final f?)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: AppErrorState(failure: f, onRetry: _cubit.load),
-                      )
-                    else if (state.candidates == null)
-                      SliverToBoxAdapter(
-                        child: Semantics(
-                          label: 'Loading',
-                          liveRegion: true,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.page,
-                            ),
-                            child: AppSkeleton(
-                              height: 360,
-                              radius: AppRadius.card,
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (candidates.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _empty(state),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.page,
-                          0,
-                          AppSpacing.page,
-                          AppSpacing.page,
-                        ),
-                        sliver: SliverList.separated(
-                          itemCount:
-                              candidates.length + (state.hasMore ? 1 : 0),
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: AppSpacing.md),
-                          itemBuilder: (context, i) {
-                            if (i == candidates.length) {
-                              return AppButton(
-                                label: 'Show more',
-                                variant: AppButtonVariant.secondary,
-                                isLoading: state.busy,
-                                onPressed: _cubit.loadMore,
-                              );
-                            }
-                            final c = candidates[i];
-                            final CandidateArgs args = (
-                              candidate: c,
-                              mode: mode,
-                              petName: pet.name,
-                            );
-                            return CandidateCard(
-                              key: ValueKey(c.id),
-                              candidate: c,
-                              mode: mode,
-                              onTap: () => context.push<void>(
-                                AppRoutes.candidate(c.id),
-                                extra: args,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            Expanded(child: _body(state, candidates)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _body(DiscoveryState state, List<Candidate> candidates) {
+    const padding = EdgeInsets.fromLTRB(
+      AppSpacing.page,
+      AppSpacing.sm,
+      AppSpacing.page,
+      AppSpacing.md,
+    );
+    if (state.loadFailure case final f?) {
+      return AppErrorState(failure: f, onRetry: _cubit.load);
+    }
+    if (state.candidates == null || (candidates.isEmpty && state.busy)) {
+      return Semantics(
+        label: 'Loading',
+        liveRegion: true,
+        child: const Padding(
+          padding: padding,
+          child: AppSkeleton(height: double.infinity, radius: AppRadius.card),
+        ),
+      );
+    }
+    if (candidates.isEmpty) return _empty(state);
+    final pet = state.pet!;
+    final mode = state.mode!;
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          if (MediaQuery.textScalerOf(context).scale(1) < 1.5)
+            AppBanner(
+              tone: mode == PetMode.breeding ? AppTone.info : mode.tone,
+              icon: mode.icon,
+              message: switch (mode) {
+                PetMode.breeding => 'Results compare profiles only. Consult a veterinarian before breeding.',
+                PetMode.playdate => 'Meet somewhere public and supervise play.',
+                PetMode.companion =>
+                  'Arrange a gradual, supervised introduction.',
+              },
+            ),
+          Expanded(
+            child: SwipeDeck(
+              key: ValueKey('${pet.id}.${mode.name}'),
+              candidates: candidates,
+              mode: mode,
+              onSwipe: _cubit.swipe,
+              onOpen: (c) async {
+                final CandidateArgs args = (
+                  candidate: c,
+                  mode: mode,
+                  petName: pet.name,
+                );
+                final action = await context.push<SwipeAction>(
+                  AppRoutes.candidate(c.id),
+                  extra: args,
+                );
+                if (action != null) await _cubit.swipe(c, action);
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

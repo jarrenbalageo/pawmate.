@@ -192,6 +192,79 @@ class DiscoveryTest extends TestCase
         $this->discover($mine)->assertJsonCount(0, 'data.0.health_records');
     }
 
+    private function swipe(Pet $from, Pet $to, string $action = 'like', string $mode = 'playdate')
+    {
+        Sanctum::actingAs($from->owner);
+
+        return $this->postJson(self::API.'/swipes', ['pet_id' => $from->id, 'target_pet_id' => $to->id, 'mode' => $mode, 'action' => $action]);
+    }
+
+    public function test_mutual_like_creates_one_match(): void
+    {
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+
+        $this->swipe($a, $b)->assertOk()->assertJsonPath('data.match', null);
+        $this->swipe($a, $b)->assertOk();
+        $this->swipe($a, $b, 'pass')->assertConflict()->assertJsonPath('error.code', 'already_swiped');
+        $this->assertSame([], $this->names($a));
+        $this->getJson(self::API.'/matches')->assertJsonCount(0, 'data');
+
+        $this->swipe($b, $a, 'like', 'companion')->assertJsonPath('data.match', null);
+        $id = $this->swipe($b, $a)->assertOk()->assertJsonPath('data.match.candidate.name', 'A')->json('data.match.id');
+        $this->swipe($b, $a)->assertJsonPath('data.match.id', $id);
+        $this->assertDatabaseCount('matches', 1);
+
+        $this->getJson(self::API.'/matches?mode=playdate')->assertJsonPath('data.0.pet.name', 'B');
+        $this->getJson(self::API.'/matches?mode=companion')->assertJsonCount(0, 'data');
+
+        Sanctum::actingAs($a->owner);
+        $this->getJson(self::API."/matches/{$id}")->assertOk()->assertJsonPath('data.candidate.name', 'B');
+
+        $b->forceFill(['profile_status' => 'paused'])->save();
+        $this->getJson(self::API.'/matches')->assertJsonCount(0, 'data');
+        $this->getJson(self::API."/matches/{$id}")->assertNotFound();
+        $b->forceFill(['profile_status' => 'active'])->save();
+        $this->getJson(self::API.'/matches')->assertJsonCount(1, 'data');
+
+        Sanctum::actingAs($this->owner());
+        $this->getJson(self::API."/matches/{$id}")->assertNotFound();
+        $this->postJson(self::API."/matches/{$id}/unmatch")->assertNotFound();
+
+        Sanctum::actingAs($a->owner);
+        $this->postJson(self::API."/matches/{$id}/unmatch")->assertNoContent();
+        $this->postJson(self::API."/matches/{$id}/unmatch")->assertNoContent();
+        $this->getJson(self::API.'/matches')->assertJsonCount(0, 'data');
+        $this->assertSame([], $this->names($a));
+        $this->swipe($b, $a)->assertJsonPath('data.match', null);
+    }
+
+    public function test_swipes_respect_eligibility(): void
+    {
+        $a = $this->pet('A');
+        $b = $this->pet('B');
+        $this->swipe($a, $b, 'like', 'breeding')->assertNotFound()->assertJsonPath('error.code', 'candidate_unavailable');
+        $this->swipe($a, $this->pet('Cat', species: 'cat'))->assertNotFound();
+        $this->postJson(self::API.'/swipes', ['pet_id' => $b->id, 'target_pet_id' => $a->id, 'mode' => 'playdate', 'action' => 'like'])->assertNotFound();
+
+        $this->swipe($a, $b);
+        $this->swipe($b, $a, 'pass')->assertJsonPath('data.match', null);
+        $this->assertDatabaseCount('matches', 0);
+
+        $a->modes()->update(['is_active' => false]);
+        $this->swipe($a, $b, 'like', 'companion')->assertConflict();
+    }
+
+    public function test_demo_seeder_likes_real_pets(): void
+    {
+        $real = $this->pet('Real');
+        $this->seed(DemoSeeder::class);
+        $likes = DB::table('swipes')->where('target_pet_id', $real->id)->count();
+        $this->assertGreaterThan(0, $likes);
+        $this->seed(DemoSeeder::class);
+        $this->assertDatabaseCount('swipes', $likes);
+    }
+
     public function test_demo_seeder_is_idempotent(): void
     {
         $this->seed(DemoSeeder::class);

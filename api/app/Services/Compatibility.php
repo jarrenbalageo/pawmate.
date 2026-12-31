@@ -88,7 +88,7 @@ class Compatibility
             $this->factor('Breed', "Same breed as {$own->name}.", true, 1);
         }
 
-        if ($km === null) {
+        if ($km === null || $km > $prefs->radiusKm()) {
             $this->factor('Location', "In {$other->city_or_service_area}.", true, 0);
         } else {
             $this->factor('Distance', "Within {$prefs->radiusKm()} km.", true, 2 * max(0, 1 - $km / $prefs->radiusKm()));

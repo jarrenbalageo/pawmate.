@@ -7,6 +7,7 @@ import '../core/config/app_config.dart';
 import '../core/media/private_image.dart';
 import '../features/authentication/presentation/bloc/session_cubit.dart';
 import '../features/authentication/presentation/bloc/session_state.dart';
+import '../features/matches/presentation/matches_cubit.dart';
 import '../features/pets/presentation/bloc/pets_cubit.dart';
 import '../features/pets/presentation/widgets/pet_widgets.dart';
 import 'router/app_router.dart';
@@ -30,6 +31,7 @@ class App extends StatefulWidget {
 class _AppState extends State<App> {
   late final _session = widget.di<SessionCubit>();
   late final _pets = widget.di<PetsCubit>();
+  late final _matches = widget.di<MatchesCubit>();
   late final _images = widget.di<PrivateImageCache>();
   late final GoRouter _router = buildRouter(
     di: widget.di,
@@ -59,6 +61,7 @@ class _AppState extends State<App> {
     providers: [
       BlocProvider.value(value: _session),
       BlocProvider.value(value: _pets),
+      BlocProvider.value(value: _matches),
     ],
     child: BlocListener<SessionCubit, SessionState>(
       listenWhen: (a, b) => _ready(a) != _ready(b),
@@ -67,6 +70,7 @@ class _AppState extends State<App> {
           _pets.load();
         } else {
           _pets.reset();
+          _matches.reset();
           _images.clear();
         }
       },
