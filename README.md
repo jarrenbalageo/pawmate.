@@ -32,6 +32,14 @@ dart run build_runner build   # after changing Freezed classes
 Config: `--dart-define=APP_ENV=development|staging|production --dart-define=API_BASE_URL=https://host/api/v1`.
 The default API is `localhost:8000`, or `10.0.2.2:8000` on the Android emulator.
 
+## Public site
+
+```sh
+cd web
+npm install
+npm run dev   # http://localhost:3200
+```
+
 ## Admin dashboard
 
 ```sh
@@ -65,6 +73,6 @@ For the API to send push, generate a private key under Project settings > Servic
 iOS also needs the Push Notifications capability in Xcode and an APNs key uploaded to Firebase.
 
 ## CI
-`.github/workflows/ci.yml` runs the API tests, Flutter checks, and admin build on every pull request and push to `main`.
+`.github/workflows/ci.yml` runs the API tests, Flutter checks, and the admin and public-site builds on every pull request and push to `main`.
 
 See `docs/api.md` for the API contract and `docs/decisions.md` for assumptions and open items.

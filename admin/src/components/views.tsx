@@ -51,7 +51,7 @@ export function ListView<T>({ title, list, children, panel }: { title: string; l
   const { page, last_page, total } = list.page.meta;
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       <Filters path={list.path} q={list.q} status={list.status} statuses={list.statuses} />
       {list.page.data.length ? children : (
         <Empty className="border">
@@ -86,7 +86,7 @@ export function DataTable<T extends { id: string | number }>({ rows, columns }: 
   rows: T[]; columns: [string, (row: T) => ReactNode][];
 }) {
   return (
-    <div className="rounded-lg border">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <Table>
         <TableHeader>
           <TableRow>{columns.map(([h]) => <TableHead key={h}>{h}</TableHead>)}</TableRow>

@@ -23,7 +23,7 @@ export function Nav({ items }: { items: { href: string; title: string }[] }) {
   return (
     <nav aria-label="Main" className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
       {items.map((i) => (
-        <Button key={i.href} asChild variant={path === i.href ? "secondary" : "ghost"} className="justify-start">
+        <Button key={i.href} asChild variant={path === i.href ? "secondary" : "ghost"} className="justify-start aria-[current=page]:font-semibold">
           <Link href={i.href} aria-current={path === i.href ? "page" : undefined}>{i.title}</Link>
         </Button>
       ))}
