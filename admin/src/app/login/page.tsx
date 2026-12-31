@@ -3,6 +3,7 @@
 import { Suspense, useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { login } from "@/app/actions";
+import { BrandLockup } from "@/components/brand";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,9 +15,12 @@ export default function LoginPage() {
   const [error, action, pending] = useActionState(login, null);
   const [email, setEmail] = useState("");
   return (
-    <main className="flex flex-1 items-center justify-center bg-muted p-4">
+    <main className="flex flex-1 items-center justify-center p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader><CardTitle><h1>Pawmate Admin</h1></CardTitle></CardHeader>
+        <CardHeader className="gap-4">
+          <BrandLockup subtitle="Staff" />
+          <CardTitle><h1>Sign in</h1></CardTitle>
+        </CardHeader>
         <CardContent>
           <form action={action}>
             <Suspense><ReturnTo /></Suspense>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LogOutIcon } from "lucide-react";
 import { logout } from "@/app/actions";
+import { BrandLockup } from "@/components/brand";
 import { Nav } from "@/components/client";
 import { Button } from "@/components/ui/button";
 import { currentStaff } from "@/lib/api";
@@ -22,9 +23,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const items = NAV.filter((i) => !i.needs || staff.permissions.includes(i.needs)).map(({ href, title }) => ({ href, title }));
   return (
     <div className="flex flex-1 flex-col md:flex-row">
-      <aside className="flex flex-col gap-3 border-b p-3 md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:gap-6 md:border-r md:border-b-0 md:p-4">
+      <aside className="flex flex-col gap-3 border-b bg-card p-3 md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:gap-6 md:border-r md:border-b-0 md:p-4">
         <div className="flex items-center justify-between gap-2 md:flex-col md:items-stretch">
-          <p className="px-2 font-semibold text-primary">Pawmate Admin</p>
+          <div className="px-1"><BrandLockup subtitle="Admin" /></div>
           <form action={logout} className="md:hidden">
             <Button variant="ghost" size="icon" aria-label="Log out"><LogOutIcon /></Button>
           </form>

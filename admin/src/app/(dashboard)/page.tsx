@@ -14,7 +14,7 @@ export default async function OverviewPage() {
   const counts = await get<Overview>("/overview");
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Overview</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(Object.keys(CARDS) as (keyof Overview)[]).filter((k) => k in counts).map((k) => (
           <Link key={k} href={CARDS[k][1]} className="rounded-xl outline-offset-2 hover:opacity-80">
