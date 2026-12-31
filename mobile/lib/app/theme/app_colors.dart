@@ -29,4 +29,14 @@ abstract final class AppColors {
   static const dangerSoft = Color(0xFFF8E8E6);
   static const infoText = Color(0xFF2F6290);
   static const infoSoft = Color(0xFFE6EEF5);
+
+  // Tonal surfaces. Use textPrimary or the paired ink on the stronger tints.
+  static const primaryTint = Color(0xFFCDE5D9);
+  static const accentTint = Color(0xFFFBD9CB);
+  static const accentInk = Color(0xFF8A3F25);
+  static const sandSoft = Color(0xFFF4EEE5);
+  static const sand = Color(0xFFE9DCC8);
+  static const sandInk = Color(0xFF6B4F32);
+  static const hairline = Color(0xFFECE8E0);
+  static const scrim = Color(0xFF0F2A21);
 }

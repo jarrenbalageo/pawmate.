@@ -1,12 +1,15 @@
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_motion.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_typography.dart';
 import '../../../core/accessibility/reduced_motion.dart';
-import '../../../core/widgets/app_status.dart';
 import '../../matches/domain/pet_match.dart';
 import '../../pets/domain/pet.dart';
+import '../../pets/presentation/pet_labels.dart';
 import '../domain/discovery.dart';
 import 'candidate_widgets.dart';
 
@@ -31,24 +34,32 @@ class SwipeDeck extends StatefulWidget {
 
 class _SwipeDeckState extends State<SwipeDeck>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(vsync: this)
-    ..addListener(() => setState(() => _dx = _tween.evaluate(_anim)));
-  Animatable<double> _tween = Tween(begin: 0, end: 0);
-  double _dx = 0;
-  double _width = 1;
+  late final AnimationController _anim =
+      AnimationController.unbounded(vsync: this)..addListener(
+        () => setState(() => _at = Offset.lerp(_from, _to, _anim.value)!),
+      );
+  Offset _at = Offset.zero, _from = Offset.zero, _to = Offset.zero;
+  Size _size = const Size(1, 1);
   bool _leaving = false;
+  bool _dragging = false;
 
-  double get _threshold => _width * 0.3;
+  /// 1 when grabbed in the top half, -1 in the bottom half.
+  double _grip = 1;
+
+  double get _threshold => _size.width * 0.3;
   Candidate get _top => widget.candidates.first;
+
+  void _reset() {
+    _anim.stop();
+    _at = Offset.zero;
+    _leaving = false;
+    _dragging = false;
+  }
 
   @override
   void didUpdateWidget(SwipeDeck old) {
     super.didUpdateWidget(old);
-    if (old.candidates.first.id != _top.id) {
-      _anim.stop();
-      _dx = 0;
-      _leaving = false;
-    }
+    if (old.candidates.first.id != _top.id) _reset();
   }
 
   @override
@@ -57,48 +68,95 @@ class _SwipeDeckState extends State<SwipeDeck>
     super.dispose();
   }
 
-  TickerFuture _animateTo(double target, Curve curve) {
-    _tween = Tween(begin: _dx, end: target).chain(CurveTween(curve: curve));
-    _anim.duration = AppMotion.standard;
-    return _anim.forward(from: 0);
+  void _begin(Offset target) {
+    _anim.stop();
+    _from = _at;
+    _to = target;
+    _anim.value = 0;
+  }
+
+  void _settle([double velocity = 0]) {
+    final distance = _at.distance;
+    if (context.reduceMotion || distance < 1) {
+      _anim.stop();
+      setState(() => _at = Offset.zero);
+      return;
+    }
+    _begin(Offset.zero);
+    _anim.animateWith(
+      SpringSimulation(
+        AppMotion.spring,
+        0,
+        1,
+        (-velocity * _at.dx.sign / distance).clamp(-10, 10).toDouble(),
+        snapToEnd: true,
+      ),
+    );
+  }
+
+  void _start(DragStartDetails d) {
+    if (_leaving) return;
+    _anim.stop();
+    _dragging = true;
+    _grip = d.localPosition.dy < _size.height * 0.6 ? 1 : -1;
   }
 
   void _drag(DragUpdateDetails d) {
     if (_leaving) return;
-    _anim.stop();
-    final before = _dx.abs() >= _threshold;
-    setState(() => _dx += d.delta.dx);
-    if (!before && _dx.abs() >= _threshold) HapticFeedback.selectionClick();
+    final before = _at.dx.abs() >= _threshold;
+    setState(() => _at += Offset(d.delta.dx, 0));
+    if (!before && _at.dx.abs() >= _threshold) HapticFeedback.selectionClick();
   }
 
-  void _release(DragEndDetails d) {
-    if (_leaving) return;
-    final v = d.primaryVelocity ?? 0;
-    final flung = v.abs() > 900 && v.sign == _dx.sign && _dx.abs() > 40;
-    if (_dx.abs() >= _threshold || flung) {
-      _commit(_dx > 0 ? SwipeAction.like : SwipeAction.pass);
-    } else {
-      _animateTo(0, AppMotion.enter);
+  // Drags only start horizontally, so scrolling inside the card stays safe.
+  void _follow(PointerMoveEvent e) {
+    if (_dragging && !_leaving && !context.reduceMotion) {
+      setState(() => _at += Offset(0, e.delta.dy * 0.4));
     }
   }
 
-  Future<void> _commit(SwipeAction action) async {
+  void _release(DragEndDetails d) {
+    _dragging = false;
+    if (_leaving) return;
+    final v = d.primaryVelocity ?? 0;
+    final dx = _at.dx;
+    final flung = v.abs() > 900 && v.sign == dx.sign && dx.abs() > 40;
+    if (dx.abs() >= _threshold || flung) {
+      _commit(dx > 0 ? SwipeAction.like : SwipeAction.pass, v.abs() + 1);
+    } else {
+      _settle(v);
+    }
+  }
+
+  Future<void> _commit(SwipeAction action, [double velocity = 0]) async {
     if (_leaving) return;
     final candidate = _top;
     HapticFeedback.lightImpact();
     if (!context.reduceMotion) {
       _leaving = true;
-      final target = _width * 1.4 * (action == SwipeAction.like ? 1 : -1);
+      final thrown = velocity > 0;
+      if (!thrown) _grip = 1;
+      final target = Offset(
+        _size.width * 1.5 * (action == SwipeAction.like ? 1 : -1),
+        _at.dy * 1.5,
+      );
+      final ms = thrown
+          ? ((target.dx - _at.dx).abs() / velocity * 1000).clamp(140, 280)
+          : AppMotion.standard.inMilliseconds;
+      _begin(target);
       try {
-        await _animateTo(target, AppMotion.exit).orCancel;
+        await _anim
+            .animateTo(
+              1,
+              duration: Duration(milliseconds: ms.round()),
+              curve: thrown ? Curves.easeOut : AppMotion.exit,
+            )
+            .orCancel;
       } on TickerCanceled {
         return;
       }
       if (!mounted) return;
-      setState(() {
-        _dx = 0;
-        _leaving = false;
-      });
+      setState(_reset);
     }
     widget.onSwipe(candidate, action);
   }
@@ -107,78 +165,74 @@ class _SwipeDeckState extends State<SwipeDeck>
   Widget build(BuildContext context) {
     final top = _top;
     final next = widget.candidates.elementAtOrNull(1);
-    final progress = (_dx / _threshold).clamp(-1.0, 1.0);
+    final progress = (_at.dx / _threshold).clamp(-1.0, 1.0);
 
     return Column(
-      spacing: AppSpacing.md,
+      spacing: AppSpacing.lg,
       children: [
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) {
-              _width = box.maxWidth;
+              _size = box.biggest;
+              final reveal = (_at.dx.abs() / (_size.width * 0.8)).clamp(
+                0.0,
+                1.0,
+              );
               return Stack(
                 fit: StackFit.expand,
+                clipBehavior: Clip.none,
                 children: [
                   if (next != null)
                     ExcludeSemantics(
                       child: IgnorePointer(
-                        child: Transform.scale(
-                          scale: 0.95 + 0.05 * progress.abs(),
-                          child: CandidateCard(
-                            key: ValueKey(next.id),
-                            candidate: next,
-                            mode: widget.mode,
-                            onTap: () {},
+                        child: Transform.translate(
+                          offset: Offset(0, 12 * (1 - reveal)),
+                          child: Transform.scale(
+                            scale: 0.94 + 0.06 * reveal,
+                            alignment: Alignment.bottomCenter,
+                            child: Opacity(
+                              opacity: 0.7 + 0.3 * reveal,
+                              child: CandidateCard(
+                                key: ValueKey(next.id),
+                                candidate: next,
+                                mode: widget.mode,
+                                onTap: () {},
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  GestureDetector(
+                  Listener(
                     key: ValueKey(top.id),
-                    onHorizontalDragUpdate: _drag,
-                    onHorizontalDragEnd: _release,
-                    onHorizontalDragCancel: () {
-                      if (!_leaving && _dx != 0) {
-                        _animateTo(0, AppMotion.enter);
-                      }
-                    },
-                    child: Transform.translate(
-                      offset: Offset(_dx, 0),
-                      child: Transform.rotate(
-                        angle: context.reduceMotion ? 0 : progress * 0.08,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CandidateCard(
-                              candidate: top,
-                              mode: widget.mode,
-                              onTap: () => widget.onOpen(top),
-                            ),
-                            if (progress != 0)
-                              Align(
-                                alignment: progress > 0
-                                    ? Alignment.topLeft
-                                    : Alignment.topRight,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(AppSpacing.md),
-                                  child: Opacity(
-                                    opacity: progress.abs(),
-                                    child: ExcludeSemantics(
-                                      child: progress > 0
-                                          ? const AppStatusChip(
-                                              label: 'Like',
-                                              tone: AppTone.success,
-                                            )
-                                          : const AppStatusChip(
-                                              label: 'Pass',
-                                              tone: AppTone.danger,
-                                              icon: Icons.close_rounded,
-                                            ),
-                                    ),
-                                  ),
-                                ),
+                    onPointerMove: _follow,
+                    child: GestureDetector(
+                      onHorizontalDragStart: _start,
+                      onHorizontalDragUpdate: _drag,
+                      onHorizontalDragEnd: _release,
+                      onHorizontalDragCancel: () {
+                        _dragging = false;
+                        if (!_leaving && _at != Offset.zero) _settle();
+                      },
+                      child: Transform.translate(
+                        offset: _at,
+                        child: Transform.rotate(
+                          angle: context.reduceMotion
+                              ? 0
+                              : (_at.dx / _size.width) * 0.22 * _grip,
+                          alignment: Alignment(0, _grip * 0.8),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CandidateCard(
+                                candidate: top,
+                                mode: widget.mode,
+                                onTap: () => widget.onOpen(top),
                               ),
-                          ],
+                              if (progress.abs() > 0.02)
+                                _SwipeStamp(progress, widget.mode),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -188,8 +242,72 @@ class _SwipeDeckState extends State<SwipeDeck>
             },
           ),
         ),
-        SwipeButtons(name: top.name, onAction: _commit),
+        SwipeButtons(
+          name: top.name,
+          mode: widget.mode,
+          progress: progress,
+          onAction: _commit,
+        ),
       ],
+    );
+  }
+}
+
+class _SwipeStamp extends StatelessWidget {
+  const _SwipeStamp(this.progress, this.mode);
+  final double progress;
+  final PetMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final like = progress > 0;
+    final t = progress.abs();
+    final still = context.reduceMotion;
+    final fg = like ? mode.style.onLike : AppColors.surface;
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: like ? Alignment.topLeft : Alignment.topRight,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Opacity(
+              opacity: t,
+              child: Transform.rotate(
+                angle: still ? 0 : (like ? -0.14 : 0.14),
+                child: Transform.scale(
+                  scale: still ? 1 : 0.8 + 0.2 * t,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: like ? mode.style.like : AppColors.textPrimary,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(color: AppColors.surface, width: 2),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        Icon(
+                          like ? Icons.check_rounded : Icons.close_rounded,
+                          color: fg,
+                          size: 20,
+                        ),
+                        Text(
+                          like ? 'Like' : 'Pass',
+                          style: AppTypography.h3.copyWith(color: fg),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

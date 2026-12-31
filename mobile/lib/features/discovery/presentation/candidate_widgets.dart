@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/accessibility/reduced_motion.dart';
 import '../../../core/media/private_image.dart';
 import '../../../core/widgets/app_status.dart';
-import '../../../core/widgets/app_surfaces.dart';
+import '../../../core/widgets/fade_slide_in.dart';
 import '../../matches/domain/pet_match.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/pet_labels.dart';
@@ -42,14 +43,17 @@ class FitChip extends StatelessWidget {
     FitStatus.profileFit => const AppStatusChip(
       label: 'Profile fit',
       tone: AppTone.brand,
+      icon: Icons.join_inner_rounded,
     ),
     FitStatus.moreInfo => const AppStatusChip(
       label: 'More information needed',
       tone: AppTone.info,
+      icon: Icons.help_outline_rounded,
     ),
     FitStatus.vetReview => const AppStatusChip(
       label: 'Veterinary review recommended',
       tone: AppTone.warning,
+      icon: Icons.medical_services_outlined,
     ),
   };
 }
@@ -69,7 +73,10 @@ class CandidateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = candidate;
+    final style = mode.style;
+    final calm = mode == PetMode.breeding;
     final records = c.healthRecords.length;
+    final verified = c.healthRecords.where((r) => r.isVerified).length;
     final tags = switch (mode) {
       PetMode.breeding => const <String>[],
       PetMode.playdate => [
@@ -78,113 +85,281 @@ class CandidateCard extends StatelessWidget {
       ],
       PetMode.companion => c.temperament.map(petLabel).toList(),
     };
-    return AppCard(
-      padding: EdgeInsets.zero,
-      onTap: onTap,
-      child: LayoutBuilder(
-        builder: (context, box) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: PrivateImage(
-                path: c.photos.firstOrNull?.url,
-                label: 'Photo of ${c.name}',
-                fallback: Icons.pets_outlined,
-              ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.65),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpacing.sm,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text(c.name, style: AppTypography.h2)),
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          semanticLabel: 'View details',
-                        ),
-                      ],
+    final radius = BorderRadius.circular(AppRadius.card);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: AppElevation.floating,
+      ),
+      child: Material(
+        color: calm ? AppColors.surface : style.surface,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Only the large name sits on the photo, and only when it fits.
+            final overlay = !context.largeText && box.maxHeight >= 300;
+            final name = Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    c.name,
+                    maxLines: overlay ? 1 : null,
+                    overflow: overlay ? TextOverflow.ellipsis : null,
+                    style: overlay
+                        ? AppTypography.display.copyWith(
+                            color: AppColors.surface,
+                          )
+                        : AppTypography.h2,
+                  ),
+                ),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: overlay ? AppColors.surface : style.tint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.keyboard_arrow_up_rounded,
+                    color: overlay ? AppColors.primaryDark : style.ink,
+                    semanticLabel: 'View details',
+                  ),
+                ),
+              ],
+            );
+            final photo = Stack(
+              fit: StackFit.expand,
+              children: [
+                PrivateImage(
+                  path: c.photos.firstOrNull?.url,
+                  label: 'Photo of ${c.name}',
+                  fallback: Icons.pets_outlined,
+                ),
+                if (overlay)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      decoration: const BoxDecoration(gradient: photoScrim),
+                      padding: const EdgeInsets.fromLTRB(20, 48, 16, 16),
+                      child: name,
                     ),
-                    Text(
-                      '${c.summary}\n${c.place}',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
+                  ),
+              ],
+            );
+            return InkWell(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: mode == PetMode.playdate
+                        ? photo
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.button,
+                              ),
+                              child: photo,
+                            ),
+                          ),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: box.maxHeight * (overlay ? 0.5 : 0.75),
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpacing.smd,
+                        children: [
+                          if (!overlay) name,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(c.summary, style: AppTypography.label),
+                              Row(
+                                spacing: AppSpacing.xs,
+                                children: [
+                                  Icon(
+                                    Icons.place_outlined,
+                                    size: 16,
+                                    color: style.ink,
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      c.place,
+                                      style: AppTypography.mutedSmall.copyWith(
+                                        color: style.ink,
+                                        fontWeight: mode == PetMode.playdate
+                                            ? FontWeight.w600
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (calm && overlay && c.bio.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    c.bio,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.mutedSmall,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              FitChip(c.fit),
+                              if (calm)
+                                AppStatusChip(
+                                  label: switch (records) {
+                                    0 => 'No records shared',
+                                    1 => '1 record shared',
+                                    _ => '$records records shared',
+                                  },
+                                  icon: Icons.medical_information_outlined,
+                                ),
+                              if (calm && verified > 0)
+                                AppStatusChip(
+                                  label: '$verified verified',
+                                  tone: AppTone.verified,
+                                ),
+                              for (final t in tags.take(2)) _ModeTag(t, mode),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: [
-                        FitChip(c.fit),
-                        if (mode == PetMode.breeding)
-                          AppStatusChip(
-                            label: switch (records) {
-                              0 => 'No records shared',
-                              1 => '1 record shared',
-                              _ => '$records records shared',
-                            },
-                            icon: Icons.medical_information_outlined,
-                          ),
-                        for (final t in tags.take(2))
-                          AppStatusChip(
-                            label: t,
-                            tone: mode.tone,
-                            icon: mode.icon,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
+class _ModeTag extends StatelessWidget {
+  const _ModeTag(this.label, this.mode);
+  final String label;
+  final PetMode mode;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          Icon(mode.icon, size: 16, color: mode.style.ink),
+          Flexible(
+            child: Text(
+              label,
+              style: AppTypography.caption.copyWith(
+                color: mode.style.ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class SwipeButtons extends StatelessWidget {
-  const SwipeButtons({super.key, required this.name, required this.onAction});
+  const SwipeButtons({
+    super.key,
+    required this.name,
+    required this.onAction,
+    this.mode = PetMode.breeding,
+    this.progress = 0,
+  });
   final String name;
   final ValueChanged<SwipeAction> onAction;
+  final PetMode mode;
+
+  /// Drag progress from -1 (pass) to 1 (like).
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
-    Widget button(SwipeAction action, Widget child) => Expanded(
-      child: Semantics(
-        label: '${action == SwipeAction.like ? 'Like' : 'Pass on'} $name',
-        button: true,
-        excludeSemantics: true,
-        onTap: () => onAction(action),
-        child: child,
+    final style = mode.style;
+    final pass = (-progress).clamp(0.0, 1.0);
+    final like = progress.clamp(0.0, 1.0);
+
+    Widget button(
+      SwipeAction action,
+      String label,
+      IconData icon,
+      Color bg,
+      Color fg,
+      double active,
+      int flex,
+    ) => Expanded(
+      flex: flex,
+      child: Transform.scale(
+        scale: context.reduceMotion ? 1 : 1 + active * 0.05,
+        child: Pressable(
+          child: Semantics(
+            label: action == SwipeAction.like ? 'Like $name' : 'Pass on $name',
+            button: true,
+            excludeSemantics: true,
+            onTap: () => onAction(action),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: bg,
+                foregroundColor: fg,
+                minimumSize: const Size(0, 56),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              ),
+              onPressed: () => onAction(action),
+              icon: Icon(icon),
+              label: Text(label),
+            ),
+          ),
+        ),
       ),
     );
-    const padding = EdgeInsets.symmetric(horizontal: AppSpacing.sm);
+
+    final passing = pass > 0.5;
     return Row(
-      spacing: AppSpacing.md,
+      spacing: AppSpacing.smd,
       children: [
         button(
           SwipeAction.pass,
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(padding: padding),
-            onPressed: () => onAction(SwipeAction.pass),
-            icon: const Icon(Icons.close_rounded),
-            label: const Text('Pass'),
-          ),
+          'Pass',
+          Icons.close_rounded,
+          passing ? AppColors.textPrimary : AppColors.surfaceMuted,
+          passing ? AppColors.surface : AppColors.textPrimary,
+          pass,
+          2,
         ),
         button(
           SwipeAction.like,
-          FilledButton.icon(
-            style: FilledButton.styleFrom(padding: padding),
-            onPressed: () => onAction(SwipeAction.like),
-            icon: const Icon(Icons.check_rounded),
-            label: const Text('Like'),
-          ),
+          'Like',
+          mode == PetMode.breeding ? Icons.check_rounded : Icons.pets_rounded,
+          style.like,
+          style.onLike,
+          like,
+          3,
         ),
       ],
     );

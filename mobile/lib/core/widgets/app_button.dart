@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_spacing.dart';
+import 'fade_slide_in.dart';
 
 enum AppButtonVariant { primary, secondary, text }
 
@@ -12,6 +13,7 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.primary,
     this.isLoading = false,
     this.expand = true,
+    this.icon,
   });
 
   final String label;
@@ -19,6 +21,7 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final bool isLoading;
   final bool expand;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,16 @@ class AppButton extends StatelessWidget {
               ],
             ),
           )
-        : text;
+        : icon == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.sm,
+            children: [
+              Icon(icon, size: 20),
+              Flexible(child: text),
+            ],
+          );
 
     final button = switch (variant) {
       AppButtonVariant.primary => FilledButton(onPressed: action, child: child),
@@ -50,6 +62,9 @@ class AppButton extends StatelessWidget {
       ),
       AppButtonVariant.text => TextButton(onPressed: action, child: child),
     };
-    return expand ? SizedBox(width: double.infinity, child: button) : button;
+    return Pressable(
+      enabled: action != null,
+      child: expand ? SizedBox(width: double.infinity, child: button) : button,
+    );
   }
 }

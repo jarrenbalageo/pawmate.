@@ -10,6 +10,8 @@ abstract final class AppMotion {
 
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;
+  static const Curve pop = Curves.easeOutBack;
+  static const double pressedScale = 0.97;
 
   static final spring = SpringDescription.withDampingRatio(
     mass: 1,

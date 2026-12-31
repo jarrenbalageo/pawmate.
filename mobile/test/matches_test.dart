@@ -59,6 +59,19 @@ void main() {
     expect(find.text('No matches yet'), findsOneWidget);
   });
 
+  testWidgets('a quick fling commits and a vertical drag does not', (
+    tester,
+  ) async {
+    final repo = await open(tester);
+    await tester.drag(find.text('Rex'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(repo.swipes, isEmpty);
+
+    await tester.fling(find.text('Rex'), const Offset(-90, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(repo.swipes['c2'], SwipeAction.pass);
+  });
+
   testWidgets('failed swipe restores the card; detail actions work', (
     tester,
   ) async {

@@ -6,6 +6,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../core/accessibility/reduced_motion.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/errors/result.dart';
 import '../../../core/media/private_image.dart';
@@ -13,6 +14,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
+import '../../../core/widgets/fade_slide_in.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../discovery/presentation/candidate_page.dart';
 import '../../messaging/presentation/inbox_cubit.dart';
@@ -46,7 +48,7 @@ class _MatchesPageState extends State<MatchesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Matches')),
+    appBar: const TabHeader('Matches'),
     body: BlocConsumer<MatchesCubit, MatchesState>(
       listenWhen: (a, b) =>
           b.actionFailure != null && a.actionFailure != b.actionFailure,
@@ -58,6 +60,7 @@ class _MatchesPageState extends State<MatchesPage> {
       },
       builder: (context, state) {
         final matches = state.matches;
+        final columns = context.largeText ? 1 : 2;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -104,18 +107,45 @@ class _MatchesPageState extends State<MatchesPage> {
                       onRefresh: _cubit.load,
                       child: ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(AppSpacing.page),
-                        itemCount: matches.length + (state.hasMore ? 1 : 0),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.page,
+                          AppSpacing.smd,
+                          AppSpacing.page,
+                          AppSpacing.lg,
+                        ),
+                        itemCount:
+                            (matches.length / columns).ceil() +
+                            (state.hasMore ? 1 : 0),
                         separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.md),
-                        itemBuilder: (_, i) => i == matches.length
+                            const SizedBox(height: AppSpacing.smd),
+                        itemBuilder: (_, i) => i * columns >= matches.length
                             ? AppButton(
                                 label: 'Show more',
                                 variant: AppButtonVariant.secondary,
                                 isLoading: state.busy,
                                 onPressed: _cubit.loadMore,
                               )
-                            : _MatchTile(matches[i]),
+                            : FadeSlideIn(
+                                child: IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: AppSpacing.smd,
+                                    children: [
+                                      for (var j = 0; j < columns; j++)
+                                        Expanded(
+                                          child: switch (matches
+                                              .elementAtOrNull(
+                                                i * columns + j,
+                                              )) {
+                                            final m? => _MatchTile(m),
+                                            null => const SizedBox.shrink(),
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   },
@@ -142,34 +172,56 @@ class _MatchTile extends StatelessWidget {
     final date = MaterialLocalizations.of(context)
         .formatShortDate(match.matchedAt);
     return AppCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.zero,
       onTap: () => context.push(AppRoutes.match(match.id)),
-      child: Row(
-        spacing: AppSpacing.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.input),
-            child: SizedBox.square(
-              dimension: 72,
-              child: PrivateImage(
-                path: c.photos.firstOrNull?.thumbnailUrl,
-                label: 'Photo of ${c.name}',
-                fallback: Icons.pets_outlined,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: AspectRatio(
+                aspectRatio: context.largeText ? 16 / 9 : 1,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PrivateImage(
+                      path: c.photos.firstOrNull?.thumbnailUrl,
+                      label: 'Photo of ${c.name}',
+                      fallback: Icons.pets_outlined,
+                    ),
+                    if (unread > 0)
+                      Positioned(
+                        top: AppSpacing.sm,
+                        right: AppSpacing.sm,
+                        child: UnreadBadge(unread),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.smd),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpacing.xs,
               children: [
-                Text('${c.name} & ${match.petName}', style: AppTypography.h3),
+                Text(
+                  '${c.name} & ${match.petName}',
+                  style: AppTypography.body.copyWith(
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                  ),
+                ),
                 Text(
                   'Matched $date',
-                  style: AppTypography.bodySmall.copyWith(
+                  style: AppTypography.caption.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.xs),
                 AppStatusChip(
                   label: match.mode.label,
                   tone: match.mode.tone,
@@ -178,7 +230,6 @@ class _MatchTile extends StatelessWidget {
               ],
             ),
           ),
-          if (unread > 0) UnreadBadge(unread),
         ],
       ),
     );
@@ -211,6 +262,7 @@ class _MatchDetailPageState extends State<MatchDetailPage> {
         menu: UnmatchMenu(m),
         action: AppButton(
           label: 'Message',
+          icon: Icons.chat_bubble_outline_rounded,
           onPressed: () => widget.fromChat && context.canPop()
               ? context.pop()
               : context.push(AppRoutes.chat(m.id)),

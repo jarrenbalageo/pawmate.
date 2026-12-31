@@ -8,19 +8,24 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/media/private_image.dart';
+import '../../../core/widgets/fade_slide_in.dart';
 import '../../discovery/domain/discovery.dart';
 import '../domain/messaging.dart';
 import 'inbox_cubit.dart';
 
 class PetAvatar extends StatelessWidget {
-  const PetAvatar(this.pet, {super.key, this.size = 56});
+  const PetAvatar(this.pet, {super.key, this.size = 56, this.ring});
   final Candidate pet;
   final double size;
+  final Color? ring;
 
   @override
-  Widget build(BuildContext context) => ClipOval(
-    child: SizedBox.square(
-      dimension: size,
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    padding: EdgeInsets.all(ring == null ? 0 : 3),
+    decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
+    child: ClipOval(
       child: PrivateImage(
         path: pet.photos.firstOrNull?.thumbnailUrl,
         label: 'Photo of ${pet.name}',
@@ -48,7 +53,10 @@ class UnreadBadge extends StatelessWidget {
         padding: child == null
             ? const EdgeInsets.symmetric(horizontal: AppSpacing.sm)
             : null,
-        label: Text(count > 99 ? '99+' : '$count'),
+        label: Text(
+          count > 99 ? '99+' : '$count',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         child: child,
       ),
     );
@@ -131,7 +139,13 @@ class _ActivityHostState extends State<ActivityHost> {
               ? const SizedBox.shrink()
               : Align(
                   alignment: Alignment.topCenter,
-                  child: SafeArea(child: _banner(s.alert!)),
+                  child: SafeArea(
+                    child: FadeSlideIn(
+                      key: ValueKey(s.alert),
+                      offset: -16,
+                      child: _banner(s.alert!),
+                    ),
+                  ),
                 ),
         ),
       ],
@@ -141,7 +155,7 @@ class _ActivityHostState extends State<ActivityHost> {
   Widget _banner(ActivityAlert alert) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
     child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.smd),
       child: Semantics(
         liveRegion: true,
         container: true,
@@ -149,7 +163,7 @@ class _ActivityHostState extends State<ActivityHost> {
           color: AppColors.primaryDark,
           elevation: 6,
           clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(AppRadius.button),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           child: InkWell(
             onTap: () {
               _cubit.dismissAlert();
@@ -165,7 +179,7 @@ class _ActivityHostState extends State<ActivityHost> {
                     AlertKind.newMessage => Icons.chat_bubble_rounded,
                     AlertKind.reviewDecided =>
                       Icons.medical_information_rounded,
-                  }, color: AppColors.surface),
+                  }, color: AppColors.accent),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),

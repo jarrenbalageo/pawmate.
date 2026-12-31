@@ -7,7 +7,6 @@ import '../../../../app/theme/app_motion.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/accessibility/reduced_motion.dart';
 
-// TODO(brand): replace with final commissioned illustration.
 class WelcomeIllustration extends StatefulWidget {
   const WelcomeIllustration({super.key});
 
@@ -50,7 +49,7 @@ class _WelcomeIllustrationState extends State<WelcomeIllustration>
     child: ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: ColoredBox(
-        color: AppColors.primarySoft,
+        color: AppColors.primaryDark,
         child: RepaintBoundary(
           child: CustomPaint(
             painter: _PetsPainter(_controller),
@@ -73,7 +72,7 @@ class _PetsPainter extends CustomPainter {
   static const _brown = Color(0xFF8C5A3C);
   static const _grey = Color(0xFF7D8C93);
   static const _greyDark = Color(0xFF5E6C73);
-  static const _leaf = Color(0xFF9CC7B4);
+  static const _leaf = AppColors.primary;
 
   Paint _fill(Color c) => Paint()..color = c;
 
@@ -110,27 +109,51 @@ class _PetsPainter extends CustomPainter {
     final scale = math.min(size.width / w * 1.08, size.height / h);
     final sway = math.sin(progress.value * math.pi * 6) * (1 - progress.value);
     final top =
-        size.height - h * scale - math.max(0, size.height - h * scale) * 0.3;
+        size.height - h * scale - math.max(0, size.height - h * scale) * 0.4;
 
-    canvas.drawCircle(
-      Offset(size.width / 2, top + 160 * scale),
-      128 * scale,
-      _fill(AppColors.accentSoft),
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(0, top + 226 * scale, size.width, size.height),
-      _fill(const Color(0xFFD3E7DD)),
-    );
+    final enter = AppMotion.pop.transform((progress.value * 4).clamp(0, 1));
     canvas
       ..save()
       ..translate((size.width - w * scale) / 2, top - 10 * scale)
       ..scale(scale);
 
-    canvas.drawCircle(const Offset(284, 52), 18, _fill(AppColors.accent));
-    _sprig(canvas, const Offset(40, 250), -0.2);
-    _sprig(canvas, const Offset(304, 250), 0.2);
+    void block(Rect r, Color color, double turn, [double tight = 999]) {
+      const round = Radius.circular(999);
+      canvas
+        ..save()
+        ..translate(r.center.dx, r.center.dy)
+        ..rotate(turn)
+        ..scale(enter)
+        ..drawRRect(
+          RRect.fromRectAndCorners(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: r.width,
+              height: r.height,
+            ),
+            topLeft: round,
+            topRight: round,
+            bottomRight: round,
+            bottomLeft: Radius.circular(tight),
+          ),
+          _fill(color),
+        )
+        ..restore();
+    }
 
-    _oval(canvas, 170, 254, 250, 22, const Color(0xFFBBD8CA));
+    block(const Rect.fromLTWH(36, -6, 196, 300), AppColors.primary, 0);
+    block(const Rect.fromLTWH(160, 60, 154, 240), AppColors.accentTint, 0);
+    block(const Rect.fromLTWH(256, -14, 64, 64), AppColors.accent, 0.25, 14);
+    block(const Rect.fromLTWH(14, 4, 22, 30), AppColors.primaryTint, -0.4);
+    block(const Rect.fromLTWH(40, -26, 18, 24), AppColors.primaryTint, -0.1);
+    canvas.drawRRect(
+      RRect.fromLTRBR(-400, 240, 740, 600, const Radius.circular(0)),
+      _fill(AppColors.sand),
+    );
+    _sprig(canvas, const Offset(26, 250), -0.15);
+    _sprig(canvas, const Offset(318, 250), 0.15);
+
+    _oval(canvas, 170, 254, 250, 22, const Color(0xFFD9C8AE));
     _dog(canvas, sway);
     _cat(canvas, sway);
     canvas.restore();

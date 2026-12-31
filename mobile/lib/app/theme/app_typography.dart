@@ -10,7 +10,7 @@ abstract final class AppTypography {
     fontSize: 32,
     height: 38 / 32,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.5,
+    letterSpacing: -1.4,
     color: AppColors.textPrimary,
   );
   static const h1 = TextStyle(
@@ -18,7 +18,7 @@ abstract final class AppTypography {
     fontSize: 28,
     height: 34 / 28,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.3,
+    letterSpacing: -1.1,
     color: AppColors.textPrimary,
   );
   static const h2 = TextStyle(
@@ -26,6 +26,7 @@ abstract final class AppTypography {
     fontSize: 22,
     height: 28 / 22,
     fontWeight: FontWeight.w600,
+    letterSpacing: -0.7,
     color: AppColors.textPrimary,
   );
   static const h3 = TextStyle(
@@ -33,6 +34,7 @@ abstract final class AppTypography {
     fontSize: 18,
     height: 24 / 18,
     fontWeight: FontWeight.w600,
+    letterSpacing: -0.35,
     color: AppColors.textPrimary,
   );
   static const body = TextStyle(
@@ -40,6 +42,7 @@ abstract final class AppTypography {
     fontSize: 16,
     height: 24 / 16,
     fontWeight: FontWeight.w400,
+    letterSpacing: -0.15,
     color: AppColors.textPrimary,
   );
   static const bodySmall = TextStyle(
@@ -47,6 +50,7 @@ abstract final class AppTypography {
     fontSize: 14,
     height: 20 / 14,
     fontWeight: FontWeight.w400,
+    letterSpacing: -0.1,
     color: AppColors.textPrimary,
   );
   static const caption = TextStyle(
@@ -54,6 +58,7 @@ abstract final class AppTypography {
     fontSize: 12,
     height: 16 / 12,
     fontWeight: FontWeight.w500,
+    letterSpacing: 0,
     color: AppColors.textPrimary,
   );
   static const button = TextStyle(
@@ -61,5 +66,12 @@ abstract final class AppTypography {
     fontSize: 15,
     height: 20 / 15,
     fontWeight: FontWeight.w600,
+    letterSpacing: -0.1,
   );
+
+  static final muted = body.copyWith(color: AppColors.textSecondary);
+  static final mutedSmall = bodySmall.copyWith(
+    color: AppColors.textSecondaryStrong,
+  );
+  static final label = bodySmall.copyWith(fontWeight: FontWeight.w600);
 }

@@ -40,7 +40,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Messages')),
+    appBar: const TabHeader('Messages'),
     body: BlocConsumer<InboxCubit, InboxState>(
       listenWhen: (a, b) =>
           b.actionFailure != null && a.actionFailure != b.actionFailure,
@@ -75,10 +75,15 @@ class _ConversationsPageState extends State<ConversationsPage> {
                 onRefresh: () => Future.wait([_cubit.load(), _cubit.refresh()]),
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.page),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.smd,
+                    AppSpacing.page,
+                    AppSpacing.lg,
+                  ),
                   itemCount: items.length + (state.hasMore ? 1 : 0),
                   separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.smd),
                   itemBuilder: (_, i) => i == items.length
                       ? AppButton(
                           label: 'Show more',
@@ -115,12 +120,13 @@ class _ConversationTile extends StatelessWidget {
       ChatMessage(:final body) => body,
     };
     return AppCard(
+      color: unread > 0 ? AppColors.accentSoft : null,
       padding: const EdgeInsets.all(AppSpacing.md),
       onTap: () => context.push(AppRoutes.chat(m.id)),
       child: Row(
         spacing: 12,
         children: [
-          PetAvatar(m.candidate),
+          PetAvatar(m.candidate, size: 60, ring: m.mode.style.tint),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +151,7 @@ class _ConversationTile extends StatelessWidget {
                         style: AppTypography.bodySmall.copyWith(
                           color: unread > 0
                               ? AppColors.textPrimary
-                              : AppColors.textSecondary,
+                              : AppColors.textSecondaryStrong,
                           fontWeight: unread > 0 ? FontWeight.w600 : null,
                         ),
                       ),
@@ -153,14 +159,22 @@ class _ConversationTile extends StatelessWidget {
                     if (unread > 0) UnreadBadge(unread),
                   ],
                 ),
-                Text(
-                  [
-                    m.mode.label,
-                    if (last != null) shortTime(context, last.sentAt),
-                  ].join(' · '),
-                  style: AppTypography.caption.copyWith(
-                    color: m.mode.tone.foreground,
-                  ),
+                Row(
+                  spacing: AppSpacing.xs,
+                  children: [
+                    Icon(m.mode.icon, size: 14, color: m.mode.style.ink),
+                    Flexible(
+                      child: Text(
+                        [
+                          m.mode.label,
+                          if (last != null) shortTime(context, last.sentAt),
+                        ].join(' · '),
+                        style: AppTypography.caption.copyWith(
+                          color: m.mode.style.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
