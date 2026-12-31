@@ -2,15 +2,21 @@
 
 namespace Database\Seeders;
 
+use App\Models\HealthRecord;
 use App\Models\Pet;
+use App\Models\Report;
 use App\Models\User;
 use App\Services\DiscoveryService;
 use App\Services\MatchingService;
 use App\Services\PhotoStorage;
+use App\Services\SafetyService;
+use App\Services\VerificationService;
 use App\Support\PetOptions;
+use GdImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /** Local-only sample owners and pets around Baguio. Safe to rerun. */
 class DemoSeeder extends Seeder
@@ -35,7 +41,7 @@ class DemoSeeder extends Seeder
         ['Lea', 'Nala', 'cat', 'Siamese', 'female', 24, 'small', 'moderate', ['affectionate', 'curious'], 16.385, 120.580],
     ];
 
-    public function run(PhotoStorage $photos, DiscoveryService $discovery, MatchingService $matching): void
+    public function run(PhotoStorage $photos, DiscoveryService $discovery, MatchingService $matching, SafetyService $safety, VerificationService $verifications): void
     {
         if (! app()->environment('local', 'testing')) {
             $this->command?->warn('DemoSeeder only runs locally.');
@@ -71,9 +77,10 @@ class DemoSeeder extends Seeder
             $pet->forceFill(['profile_status' => 'active'])->save();
         }
 
-        $this->owner('Reviewer', false)->forceFill(['role' => 'reviewer'])->save();
+        ($reviewer = $this->owner('Reviewer', false))->forceFill(['role' => 'reviewer'])->save();
         $this->owner('Moderator', false)->forceFill(['role' => 'moderator'])->save();
         $this->owner('Admin', false)->forceFill(['role' => 'admin'])->save();
+        $this->queues($photos, $discovery, $safety, $verifications, $reviewer);
 
         $this->likeRealPets($discovery, $matching);
     }
@@ -138,7 +145,79 @@ class DemoSeeder extends Seeder
         }
     }
 
-    private function photo(PhotoStorage $photos, Pet $pet, string $species, int $i): void
+    /** Fills the admin queues once, so reruns don't undo decisions made in the dashboard. */
+    private function queues(PhotoStorage $photos, DiscoveryService $discovery, SafetyService $safety, VerificationService $verifications, User $reviewer): void
+    {
+        $emails = array_map(fn ($p) => $this->email($p[0]), self::PETS);
+        $pets = Pet::with('owner')->whereIn('owner_id', User::whereIn('email', $emails)->select('id'))
+            ->where('profile_status', 'active')->get()->keyBy('name');
+        if (Report::where('details', 'like', 'Sample report:%')->exists()) {
+            return;
+        }
+
+        foreach ([
+            ['Bantay', 'Pogi', 'animal_abuse', 'Sample report: the description raises welfare concerns.'],
+            ['Choco', 'Luna', 'scam', 'Sample report: asked for a deposit up front.'],
+            ['Mingming', 'Tisoy', 'fake_profile', 'Sample report: these photos look copied.'],
+        ] as [$from, $to, $reason, $details]) {
+            if (isset($pets[$from], $pets[$to]) && $discovery->visibleTo($pets[$from]->owner_id)->whereKey($pets[$to]->id)->exists()) {
+                $safety->report($pets[$from]->owner_id, ['subject_type' => 'pet', 'subject_id' => $pets[$to]->id, 'reason' => $reason, 'details' => $details]);
+            }
+        }
+
+        // Extra photos, so the pets keep an approved one.
+        foreach (['Mochi' => 'dog', 'Max' => 'dog', 'Nala' => 'cat'] as $name => $species) {
+            if (isset($pets[$name]) && $pets[$name]->photos()->count() === 1) {
+                $this->photo($photos, $pets[$name], $species, crc32($name) % 20, 'pending');
+            }
+        }
+
+        foreach (['Kiko', 'Brownie', 'Max', 'Snow'] as $name) {
+            $pet = $pets[$name] ?? null;
+            $record = $pet?->healthRecords()->whereDoesntHave('documents')->whereDoesntHave('verifications')->first();
+            if (! $record || ! $pet->owner->hasConsent('health_records')) {
+                continue;
+            }
+            $record->update(['issuer' => $record->issuer ?? 'Sample Veterinary Clinic']);
+            $path = $this->document($photos, $pet, $record);
+            $disk = config('pawmate.photos.disk');
+            $verifications->locked($record, function ($record) use ($verifications, $path, $disk, $pet) {
+                $record->documents()->create(['disk' => $disk, 'path' => $path, 'mime_type' => 'image/jpeg', 'size_bytes' => Storage::disk($disk)->size($path)]);
+                $verifications->reset($record, 'document_added', $pet->owner_id);
+            });
+            $verifications->submit($record, $pet->owner_id);
+            if ($name === 'Kiko' && $reviewer->isActive()) {
+                $verifications->decide($record->verifications()->first(), $reviewer, 'verified', 'The document matches the record.', now()->addYear());
+            }
+        }
+    }
+
+    private function document(PhotoStorage $photos, Pet $pet, HealthRecord $record): string
+    {
+        $img = imagecreatetruecolor(300, 220);
+        imagefill($img, 0, 0, imagecolorallocate($img, 255, 255, 255));
+        $ink = imagecolorallocate($img, 40, 40, 40);
+        $lines = ['SAMPLE VACCINATION CARD', '', "Pet: {$pet->name}", "Record: {$record->name}",
+            'Date: '.$record->recorded_on?->toDateString(), "Clinic: {$record->issuer}", '', 'Demo data, not a real document.'];
+        foreach ($lines as $i => $line) {
+            imagestring($img, 3, 16, 20 + $i * 22, $line, $ink);
+        }
+        $large = imagescale($img, 900, 660, IMG_BILINEAR_FIXED);
+
+        return $this->store($photos, $large, "health/{$record->id}");
+    }
+
+    private function store(PhotoStorage $photos, GdImage $img, string $dir, int $maxSide = 1600): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'demo');
+        imagejpeg($img, $file, 85);
+        $path = $photos->store(new UploadedFile($file, 'demo.jpg', 'image/jpeg', null, true), $dir, $maxSide);
+        unlink($file);
+
+        return $path;
+    }
+
+    private function photo(PhotoStorage $photos, Pet $pet, string $species, int $i, string $status = 'approved'): void
     {
         $palette = [[231, 242, 237], [255, 240, 233], [230, 238, 245], [248, 238, 221]];
         $fur = [[176, 124, 82], [222, 178, 110], [120, 110, 105], [90, 70, 60], [235, 225, 210]];
@@ -160,13 +239,9 @@ class DemoSeeder extends Seeder
         imagefilledellipse($img, 400, 370, 130, 95, $color([250, 245, 238]));
         imagefilledellipse($img, 400, 350, 50, 34, $dark);
 
-        $file = tempnam(sys_get_temp_dir(), 'pet');
-        imagejpeg($img, $file, 85);
-        $upload = new UploadedFile($file, 'pet.jpg', 'image/jpeg', null, true);
         $pet->photos()->make([
-            'path' => $photos->store($upload, "pets/{$pet->id}"),
-            'thumbnail_path' => $photos->store($upload, "pets/{$pet->id}", 400),
-        ])->forceFill(['moderation_status' => 'approved'])->save();
-        unlink($file);
+            'path' => $this->store($photos, $img, "pets/{$pet->id}"),
+            'thumbnail_path' => $this->store($photos, $img, "pets/{$pet->id}", 400),
+        ])->forceFill(['moderation_status' => $status])->save();
     }
 }

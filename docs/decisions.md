@@ -43,7 +43,7 @@ Not built: breeder verification and screening guidance. Signed-in users land on 
 - Ineligible breeding candidates are hidden. Unknown sex or reproductive status is shown and flagged.
 - `eligibility_rules` apply only once reviewed. Supported keys: `min_age_months` and `max_age_months` (`{"months": n}`) and `same_breed_only`. Other keys produce a review warning. Breeding always asks for more information because relatedness can't be assessed.
 - Ranking weights are internal and provisional. Playdate favors shared availability and similar activity and size. Companion favors shared temperament and socialization.
-- `DemoSeeder` adds local sample owners and pets around Baguio.
+- `DemoSeeder` adds local sample owners and pets around Baguio. It fills the admin queues once, so reruns keep decisions made in the dashboard.
 
 ### Matching
 - Swipes are final and there is no undo. Unmatched pairs stay out of each other's discovery for that mode.
@@ -86,6 +86,25 @@ Not built: breeder verification and screening guidance. Signed-in users land on 
 - Accounts, pets, and photos can be moderated without a report. Staff can't act on their own content, and only admins can moderate other staff.
 - Rejecting every photo of an active pet returns it to draft.
 - Reviewers see documents only for a record's latest request, while the owner consents.
+
+## Acceptance coverage
+`api/tests/Feature/AcceptanceTest.php` walks through the spec's MVP criteria in one journey. These tests cover the details:
+
+| Criterion | Covered by |
+|---|---|
+| Registration, verification, owner profile | `AuthTest`, `ProfileTest::test_owner_profile_and_photo` |
+| Multiple pets, independent modes | `ProfileTest::test_pet_lifecycle`, `test_modes_are_independent` |
+| Discovery rules | `DiscoveryTest::test_visibility_rules`, `test_location_is_coarsened_and_private`, `test_breeding_gates_and_rules` |
+| One match per reciprocal like | `test_mutual_like_creates_one_match` |
+| Blocking and match-only messaging | `test_blocking_hides_both_sides_and_ends_matches`, `test_messaging_flow` |
+| Private health documents and states | `test_health_documents_and_verification` |
+| Compatibility factors and missing information | `test_breeding_gates_and_rules`, `AcceptanceTest` |
+| No score shown as clearance | `AcceptanceTest` checks that no score is exposed. The app shows fit labels and a disclaimer. |
+| Reporting | `test_reports_and_moderation` |
+| Permission-controlled, audited admin actions | `test_admin_access_is_limited_by_role`, `test_admin_moderation`, `test_admin_verification` |
+| No exposed coordinates or documents | `test_location_is_coarsened_and_private`, `test_only_shared_data_is_exposed`, `AcceptanceTest` |
+
+`mobile/test/screens_test.dart` checks tap targets, screen reader labels, contrast, large text, and recovery from load errors across the main screens.
 
 ## TODO
 - Alert moderators to urgent reports, and define an escalation process for animal abuse.
