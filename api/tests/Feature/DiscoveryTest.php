@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Message;
 use App\Models\Pet;
 use App\Models\User;
+use App\Models\Verification;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -362,6 +364,93 @@ class DiscoveryTest extends TestCase
         $this->postJson(self::API.'/device-tokens', ['token' => 'device', 'platform' => 'android'], $auth)->assertNoContent();
         $this->postJson(self::API.'/auth/logout', [], $auth)->assertNoContent();
         $this->assertDatabaseCount('device_tokens', 0);
+    }
+
+    private function upload(string $record)
+    {
+        return $this->postJson(self::API."/health-records/{$record}/documents", ['photo' => UploadedFile::fake()->image('doc.jpg', 400, 400)]);
+    }
+
+    private function review(string $decision, User $reviewer, array $extra = [])
+    {
+        return $this->artisan('verification:review', [
+            'id' => Verification::latest()->orderByDesc('id')->value('id'), 'decision' => $decision,
+            '--reviewer' => $reviewer->email, '--reason' => 'Checked the document.',
+        ] + $extra);
+    }
+
+    public function test_health_documents_and_verification(): void
+    {
+        $viewer = $this->mine();
+        $pet = $this->pet('Other');
+        $record = $pet->healthRecords()->create(['record_type' => 'vaccination', 'name' => 'Rabies', 'recorded_on' => '2026-01-01']);
+        $record->forceFill(['share_summary' => true])->save();
+        $pet->photos()->make(['path' => 'a.jpg'])->forceFill(['moderation_status' => 'approved'])->save();
+        $url = self::API."/health-records/{$record->id}";
+        $submit = fn () => $this->postJson(self::API."/pets/{$pet->id}/verification-requests", ['health_record_id' => $record->id]);
+        $reviewer = User::factory()->create();
+        $reviewer->forceFill(['role' => 'reviewer'])->save();
+        $at = 'data.health_records.0.';
+
+        Sanctum::actingAs($pet->owner);
+        $submit()->assertJsonPath('error.code', 'document_required');
+        $doc = self::API.$this->upload($record->id)->assertCreated()->assertJsonPath($at.'source', 'document_uploaded')->json($at.'documents.0.url');
+        $this->assertStringContainsString('no-store', $this->get($doc)->assertOk()->headers->get('Cache-Control'));
+        $submit()->assertCreated()->assertJsonPath($at.'verification_status', 'submitted');
+        $submit()->assertStatus(409);
+        // Saving unchanged details keeps the request.
+        $this->patchJson($url, ['name' => 'Rabies', 'recorded_on' => '2026-01-01', 'issuer' => null])->assertJsonPath($at.'verification_status', 'submitted');
+
+        $this->artisan('verification:review')->expectsOutputToContain('Rabies')->assertSuccessful();
+        $this->review('verified', $viewer->owner)->assertFailed();
+        $this->review('verified', $reviewer, ['--expires' => today()->addDays(10)->toDateString()])->assertSuccessful();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'verification.verified', 'actor_id' => $reviewer->id]);
+        $this->getJson(self::API."/pets/{$pet->id}")->assertJsonPath($at.'review.reason', 'Checked the document.');
+
+        Sanctum::actingAs($viewer->owner);
+        $this->getJson($doc)->assertNotFound();
+        $this->deleteJson($doc)->assertNotFound();
+        $this->upload($record->id)->assertNotFound();
+        $this->discover($viewer)->assertJsonPath('data.0.health_records.0.source', 'professionally_verified')
+            ->assertJsonMissingPath('data.0.health_records.0.documents')->assertJsonMissingPath('data.0.health_records.0.review')
+            ->assertJsonMissingPath('data.0.health_records.0.verification_status');
+
+        $this->travel(12)->days();
+        $this->discover($viewer)->assertJsonPath('data.0.health_records.0.source', 'document_uploaded');
+        Sanctum::actingAs($pet->owner);
+        $this->getJson(self::API."/pets/{$pet->id}")->assertJsonPath($at.'verification_status', 'expired');
+
+        $submit()->assertCreated();
+        $this->review('verified', $reviewer)->assertSuccessful();
+        $this->review('revoked', $reviewer)->assertSuccessful();
+        Sanctum::actingAs($viewer->owner);
+        $this->discover($viewer)->assertJsonPath('data.0.health_records.0.source', 'owner_provided');
+
+        Sanctum::actingAs($pet->owner);
+        $this->patchJson($url, ['name' => 'Rabies booster'])->assertJsonPath($at.'verification_status', 'not_submitted')->assertJsonPath($at.'review', null);
+        $this->upload($record->id)->assertCreated();
+        $this->upload($record->id)->assertCreated();
+        $this->upload($record->id)->assertJsonPath('error.code', 'document_limit');
+
+        $submit()->assertCreated();
+        $this->deleteJson(self::API.'/consents/health_records')->assertOk();
+        $this->assertSame(0, Verification::whereIn('status', Verification::OPEN)->count());
+        $this->upload($record->id)->assertForbidden();
+        $this->patchJson($url, ['name' => 'x'])->assertForbidden();
+        $this->deleteJson($doc)->assertJsonCount(2, $at.'documents');
+        $this->assertCount(2, Storage::disk('local')->allFiles('health'));
+
+        $this->deleteJson(self::API."/pets/{$pet->id}")->assertNoContent();
+        $this->assertSame([], Storage::disk('local')->allFiles('health'));
+    }
+
+    public function test_deleting_a_record_removes_its_files(): void
+    {
+        $pet = $this->mine();
+        $record = $pet->healthRecords()->create(['record_type' => 'other', 'name' => 'X']);
+        $this->upload($record->id)->assertCreated();
+        $this->deleteJson(self::API."/pets/{$pet->id}/health-records/{$record->id}")->assertOk();
+        $this->assertSame([], Storage::disk('local')->allFiles('health'));
     }
 
     public function test_demo_seeder_is_idempotent(): void

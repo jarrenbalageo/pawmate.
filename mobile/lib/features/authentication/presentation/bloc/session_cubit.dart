@@ -43,6 +43,12 @@ class SessionCubit extends Cubit<SessionState> {
     return const ServerFailure();
   }
 
+  /// Returns the failure, if any.
+  Future<Failure?> withdrawHealthConsent() async {
+    final result = await _repository.withdrawConsent('health_records');
+    return result.fold((f) => f, (_) => null);
+  }
+
   static SessionState _stateFor(AuthUser? user) => user == null
       ? const SessionState.signedOut()
       : SessionState.signedIn(user);

@@ -223,6 +223,9 @@ class PetEditorCubit extends Cubit<PetEditorState> {
   Future<void> removeRecord(String recordId) =>
       _run(() => _repository.removeHealthRecord(state.saved.id, recordId));
 
+  /// Picks up changes made on the record page.
+  Future<void> refreshRecords() => _run(() => _repository.get(state.saved.id));
+
   void reportFailure(Failure failure) {
     if (!isClosed) _fail(failure);
   }

@@ -10,6 +10,7 @@ return [
     'pets' => [
         'max_per_owner' => 10,
         'max_photos' => 6,
+        'max_documents' => 3,
     ],
 
     'photos' => [

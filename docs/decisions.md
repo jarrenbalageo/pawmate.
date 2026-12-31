@@ -6,7 +6,7 @@
 - Features with data use `data`, `domain`, and `presentation`. UI-only onboarding has only `presentation`.
 
 ## Status
-Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, owner-provided health records, discovery with filters and compatibility explanations, swiping with mutual matching, messaging, and in-app and push notifications.
+Built: design system, shared components, routing, welcome and policy screens, MVP database schema, authentication, consent records, owner profile, pet creation and editing, photos, per-mode opt-in, health records with private documents and verification, discovery with filters and compatibility explanations, swiping with mutual matching, messaging, and in-app and push notifications.
 
 Not built: reporting, blocking, account deletion, and admin. Signed-in users land on Discover.
 
@@ -33,7 +33,6 @@ Not built: reporting, blocking, account deletion, and admin. Signed-in users lan
 - Phone verification is skipped until an SMS provider is chosen.
 - Mode-specific details are JSON, defined in `api/app/Support/PetOptions.php`.
 - Pet photos start as pending moderation, except in `APP_ENV=local`, where uploads are auto-approved until moderation exists.
-- Health records are owner-provided text only. Document upload and verification come later.
 - CRUD features call repositories directly from cubits, without pass-through use cases.
 
 ### Discovery
@@ -64,10 +63,21 @@ Not built: reporting, blocking, account deletion, and admin. Signed-in users lan
 - Push uses Firebase Cloud Messaging and never includes message text. It is sent after the response and stays off until configured.
 - In `APP_ENV=local`, demo owners send one automatic reply.
 
+### Health records and verification
+- Records live inside the pets feature in the app.
+- Documents are photos only, re-encoded without metadata. They are served through an authenticated, owner-only route instead of signed URLs.
+- Verification is per record and covers only whether the document matches the record's details.
+- Other owners see only the source label. Pending and expired reviews show as "Document uploaded", and rejected or revoked ones as "Owner provided".
+- Editing a record or its documents resets verification, so a badge never covers content nobody reviewed.
+- Expiry is optional and applied when a record is read.
+- Withdrawing consent unshares records and cancels open reviews. Records and past decisions stay until the owner deletes them.
+- Until the admin dashboard exists, reviewers decide with `php artisan verification:review`. Every request, cancellation, and decision is written to `audit_logs`.
+
 ## TODO
+- Notify owners when a review is decided, and consider PDF documents.
 - Set up APNs for iOS push (see the README).
 - Move push to a queue, and consider WebSockets for chat, before launch.
-- Move photos to object storage and add a moderation workflow before launch.
+- Move photos and health documents to object storage and add a moderation workflow before launch.
 - Serve policy text from the server so the accepted version always matches what was shown.
 - Replace draft policy copy with counsel-reviewed text.
 - Decide retention for messages, consents, reports, and audit logs when accounts are deleted.
@@ -78,6 +88,5 @@ Not built: reporting, blocking, account deletion, and admin. Signed-in users lan
 - Launch area and supported species and breeds.
 - Veterinary-reviewed eligibility rules. Until then, show "insufficient data for a breeding assessment".
 - Pedigree and breeding history in the MVP (proposed: "Not provided").
-- Mapping between record sources, verification states, and UI labels.
 - Whether the provisional Companion ranking is the right distinction from Playdate mode.
 - Provider for phone and identity verification.

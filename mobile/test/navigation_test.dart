@@ -106,6 +106,7 @@ void main() {
     expect(find.text('Add your first pet'), findsOneWidget);
 
     await tapOn(tester, find.text('Profile'));
+    await tester.scrollUntilVisible(find.text('Log out'), 200);
     await tapOn(tester, find.text('Log out'));
     expect(find.text('Get started'), findsOneWidget);
   });

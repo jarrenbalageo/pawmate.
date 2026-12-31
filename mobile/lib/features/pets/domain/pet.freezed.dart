@@ -567,7 +567,7 @@ as Map<String, Object?>,
 /// @nodoc
 mixin _$HealthRecord {
 
- String get id; String get type; String get name; DateTime? get recordedOn; String? get issuer; String? get notes; String get source; String get verification; bool get shared;
+ String get id; String get type; String get name; DateTime? get recordedOn; String? get issuer; String? get notes; String get source; String get verification; bool get shared; List<RecordDocument> get documents; RecordReview? get review;
 /// Create a copy of HealthRecord
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -579,20 +579,20 @@ $HealthRecordCopyWith<HealthRecord> get copyWith => _$HealthRecordCopyWithImpl<H
 @override
 bool operator ==(Object other) {
   final _this = this as HealthRecord;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HealthRecord&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.recordedOn, _this.recordedOn) || other.recordedOn == _this.recordedOn)&&(identical(other.issuer, _this.issuer) || other.issuer == _this.issuer)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.verification, _this.verification) || other.verification == _this.verification)&&(identical(other.shared, _this.shared) || other.shared == _this.shared));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HealthRecord&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.recordedOn, _this.recordedOn) || other.recordedOn == _this.recordedOn)&&(identical(other.issuer, _this.issuer) || other.issuer == _this.issuer)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.verification, _this.verification) || other.verification == _this.verification)&&(identical(other.shared, _this.shared) || other.shared == _this.shared)&&const DeepCollectionEquality().equals(other.documents, _this.documents)&&(identical(other.review, _this.review) || other.review == _this.review));
 }
 
 
 @override
 int get hashCode {
   final _this = this as HealthRecord;
-  return Object.hash(runtimeType,_this.id,_this.type,_this.name,_this.recordedOn,_this.issuer,_this.notes,_this.source,_this.verification,_this.shared);
+  return Object.hash(runtimeType,_this.id,_this.type,_this.name,_this.recordedOn,_this.issuer,_this.notes,_this.source,_this.verification,_this.shared,const DeepCollectionEquality().hash(_this.documents),_this.review);
 }
 
 @override
 String toString() {
   final _this = this as HealthRecord;
-  return 'HealthRecord(id: ${_this.id}, type: ${_this.type}, name: ${_this.name}, recordedOn: ${_this.recordedOn}, issuer: ${_this.issuer}, notes: ${_this.notes}, source: ${_this.source}, verification: ${_this.verification}, shared: ${_this.shared})';
+  return 'HealthRecord(id: ${_this.id}, type: ${_this.type}, name: ${_this.name}, recordedOn: ${_this.recordedOn}, issuer: ${_this.issuer}, notes: ${_this.notes}, source: ${_this.source}, verification: ${_this.verification}, shared: ${_this.shared}, documents: ${_this.documents}, review: ${_this.review})';
 }
 
 
@@ -603,7 +603,7 @@ abstract mixin class $HealthRecordCopyWith<$Res>  {
   factory $HealthRecordCopyWith(HealthRecord value, $Res Function(HealthRecord) _then) = _$HealthRecordCopyWithImpl;
 @useResult
 $Res call({
- String id, String type, String name, DateTime? recordedOn, String? issuer, String? notes, String source, String verification, bool shared
+ String id, String type, String name, DateTime? recordedOn, String? issuer, String? notes, String source, String verification, bool shared, List<RecordDocument> documents, RecordReview? review
 });
 
 
@@ -620,7 +620,7 @@ class _$HealthRecordCopyWithImpl<$Res>
 
 /// Create a copy of HealthRecord
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? name = null,Object? recordedOn = freezed,Object? issuer = freezed,Object? notes = freezed,Object? source = null,Object? verification = null,Object? shared = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? name = null,Object? recordedOn = freezed,Object? issuer = freezed,Object? notes = freezed,Object? source = null,Object? verification = null,Object? shared = null,Object? documents = null,Object? review = freezed,}) {
   return _then(HealthRecord(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -631,7 +631,9 @@ as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullabl
 as String?,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as String,verification: null == verification ? _self.verification : verification // ignore: cast_nullable_to_non_nullable
 as String,shared: null == shared ? _self.shared : shared // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,documents: null == documents ? _self.documents : documents // ignore: cast_nullable_to_non_nullable
+as List<RecordDocument>,review: freezed == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
+as RecordReview?,
   ));
 }
 
@@ -716,10 +718,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String type,  String name,  DateTime? recordedOn,  String? issuer,  String? notes,  String source,  String verification,  bool shared)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String type,  String name,  DateTime? recordedOn,  String? issuer,  String? notes,  String source,  String verification,  bool shared,  List<RecordDocument> documents,  RecordReview? review)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _HealthRecord() when $default != null:
-return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_that.notes,_that.source,_that.verification,_that.shared);case _:
+return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_that.notes,_that.source,_that.verification,_that.shared,_that.documents,_that.review);case _:
   return orElse();
 
 }
@@ -737,10 +739,10 @@ return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String type,  String name,  DateTime? recordedOn,  String? issuer,  String? notes,  String source,  String verification,  bool shared)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String type,  String name,  DateTime? recordedOn,  String? issuer,  String? notes,  String source,  String verification,  bool shared,  List<RecordDocument> documents,  RecordReview? review)  $default,) {final _that = this;
 switch (_that) {
 case _HealthRecord():
-return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_that.notes,_that.source,_that.verification,_that.shared);case _:
+return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_that.notes,_that.source,_that.verification,_that.shared,_that.documents,_that.review);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -757,10 +759,10 @@ return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String type,  String name,  DateTime? recordedOn,  String? issuer,  String? notes,  String source,  String verification,  bool shared)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String type,  String name,  DateTime? recordedOn,  String? issuer,  String? notes,  String source,  String verification,  bool shared,  List<RecordDocument> documents,  RecordReview? review)?  $default,) {final _that = this;
 switch (_that) {
 case _HealthRecord() when $default != null:
-return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_that.notes,_that.source,_that.verification,_that.shared);case _:
+return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_that.notes,_that.source,_that.verification,_that.shared,_that.documents,_that.review);case _:
   return null;
 
 }
@@ -771,8 +773,8 @@ return $default(_that.id,_that.type,_that.name,_that.recordedOn,_that.issuer,_th
 /// @nodoc
 
 
-class _HealthRecord implements HealthRecord {
-  const _HealthRecord({this.id = '', required this.type, required this.name, this.recordedOn, this.issuer, this.notes, this.source = 'owner_provided', this.verification = 'not_submitted', this.shared = false});
+class _HealthRecord extends HealthRecord {
+  const _HealthRecord({this.id = '', required this.type, required this.name, this.recordedOn, this.issuer, this.notes, this.source = 'owner_provided', this.verification = 'not_submitted', this.shared = false,  List<RecordDocument> documents = const [], this.review}): _documents = documents,super._();
   
 
 @override@JsonKey() final  String id;
@@ -784,6 +786,14 @@ class _HealthRecord implements HealthRecord {
 @override@JsonKey() final  String source;
 @override@JsonKey() final  String verification;
 @override@JsonKey() final  bool shared;
+ final  List<RecordDocument> _documents;
+@override@JsonKey() List<RecordDocument> get documents {
+  if (_documents is EqualUnmodifiableListView) return _documents;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_documents);
+}
+
+@override final  RecordReview? review;
 
 /// Create a copy of HealthRecord
 /// with the given fields replaced by the non-null parameter values.
@@ -795,18 +805,18 @@ _$HealthRecordCopyWith<_HealthRecord> get copyWith => __$HealthRecordCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HealthRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.name, name) || other.name == name)&&(identical(other.recordedOn, recordedOn) || other.recordedOn == recordedOn)&&(identical(other.issuer, issuer) || other.issuer == issuer)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.source, source) || other.source == source)&&(identical(other.verification, verification) || other.verification == verification)&&(identical(other.shared, shared) || other.shared == shared));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HealthRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.name, name) || other.name == name)&&(identical(other.recordedOn, recordedOn) || other.recordedOn == recordedOn)&&(identical(other.issuer, issuer) || other.issuer == issuer)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.source, source) || other.source == source)&&(identical(other.verification, verification) || other.verification == verification)&&(identical(other.shared, shared) || other.shared == shared)&&const DeepCollectionEquality().equals(other.documents, _documents)&&(identical(other.review, review) || other.review == review));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,type,name,recordedOn,issuer,notes,source,verification,shared);
+    return Object.hash(runtimeType,id,type,name,recordedOn,issuer,notes,source,verification,shared,const DeepCollectionEquality().hash(_documents),review);
 }
 
 @override
 String toString() {
-    return 'HealthRecord(id: $id, type: $type, name: $name, recordedOn: $recordedOn, issuer: $issuer, notes: $notes, source: $source, verification: $verification, shared: $shared)';
+    return 'HealthRecord(id: $id, type: $type, name: $name, recordedOn: $recordedOn, issuer: $issuer, notes: $notes, source: $source, verification: $verification, shared: $shared, documents: $documents, review: $review)';
 }
 
 
@@ -817,7 +827,7 @@ abstract mixin class _$HealthRecordCopyWith<$Res> implements $HealthRecordCopyWi
   factory _$HealthRecordCopyWith(_HealthRecord value, $Res Function(_HealthRecord) _then) = __$HealthRecordCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String type, String name, DateTime? recordedOn, String? issuer, String? notes, String source, String verification, bool shared
+ String id, String type, String name, DateTime? recordedOn, String? issuer, String? notes, String source, String verification, bool shared, List<RecordDocument> documents, RecordReview? review
 });
 
 
@@ -834,7 +844,7 @@ class __$HealthRecordCopyWithImpl<$Res>
 
 /// Create a copy of HealthRecord
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? name = null,Object? recordedOn = freezed,Object? issuer = freezed,Object? notes = freezed,Object? source = null,Object? verification = null,Object? shared = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? name = null,Object? recordedOn = freezed,Object? issuer = freezed,Object? notes = freezed,Object? source = null,Object? verification = null,Object? shared = null,Object? documents = null,Object? review = freezed,}) {
   return _then(_HealthRecord(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -845,7 +855,9 @@ as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullabl
 as String?,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as String,verification: null == verification ? _self.verification : verification // ignore: cast_nullable_to_non_nullable
 as String,shared: null == shared ? _self.shared : shared // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,documents: null == documents ? _self._documents : documents // ignore: cast_nullable_to_non_nullable
+as List<RecordDocument>,review: freezed == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
+as RecordReview?,
   ));
 }
 

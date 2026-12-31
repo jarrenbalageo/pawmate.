@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\MeResource;
 use App\Models\HealthRecord;
 use App\Models\User;
+use App\Services\VerificationService;
 use App\Support\ApiException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,14 +54,14 @@ class ConsentController extends Controller
         return new MeResource($user);
     }
 
-    public function destroy(Request $request, string $type): MeResource
+    public function destroy(Request $request, string $type, VerificationService $verifications): MeResource
     {
         if (! array_key_exists($type, config('pawmate.policies.optional'))) {
             throw new ApiException(422, 'consent_not_withdrawable', 'Only optional consents can be withdrawn here.');
         }
 
         $user = $request->user();
-        DB::transaction(function () use ($user, $type) {
+        DB::transaction(function () use ($user, $type, $verifications) {
             $user->consents()
                 ->where('type', $type)
                 ->whereNull('withdrawn_at')
@@ -68,6 +69,7 @@ class ConsentController extends Controller
 
             if ($type === 'health_records') {
                 HealthRecord::whereIn('pet_id', $user->pets()->select('id'))->update(['share_summary' => false]);
+                $verifications->cancelFor($user);
             }
         });
 

@@ -49,11 +49,13 @@ class PrivateImage extends StatelessWidget {
     required this.path,
     required this.label,
     this.fallback = Icons.image_outlined,
+    this.fit = BoxFit.cover,
   });
 
   final String? path;
   final String label;
   final IconData fallback;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +81,7 @@ class PrivateImage extends StatelessWidget {
                   ? placeholder
                   : Image.memory(
                       snapshot.data!,
-                      fit: BoxFit.cover,
+                      fit: fit,
                       width: double.infinity,
                       height: double.infinity,
                       gaplessPlayback: true,

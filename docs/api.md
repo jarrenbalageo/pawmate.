@@ -34,7 +34,7 @@ Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Autho
 - Tokens expire after 30 days.
 - Consent types: `terms`, `privacy`, `community_rules`, `animal_welfare` (required) and `health_records` (optional).
 
-Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `pet_not_discoverable`, `candidate_unavailable`, `already_swiped`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
+Error codes: `validation_failed`, `invalid_credentials`, `unauthenticated`, `account_restricted`, `email_unverified`, `consent_required`, `invalid_code`, `code_recently_sent`, `policy_outdated`, `consent_not_withdrawable`, `profile_required`, `profile_incomplete`, `pet_limit`, `pet_suspended`, `photo_limit`, `record_limit`, `health_consent_required`, `document_limit`, `document_required`, `verification_exists`, `pet_not_discoverable`, `candidate_unavailable`, `already_swiped`, `rate_limited`, `not_found`, `forbidden`, `server_error`.
 
 ### Owner and pets
 These require a verified email and current consents (`account:consented`). Every pet route is owner-only.
@@ -57,9 +57,6 @@ These require a verified email and current consents (`account:consented`). Every
 | PUT | `/pets/{pet}/location` | `latitude`, `longitude` | 200 `pet` |
 | PUT | `/pets/{pet}/modes/{mode}` | `is_active?`, `share_details?`, `details?` | 200 `pet` |
 | DELETE | `/pets/{pet}/modes/{mode}` | | 200 `pet` |
-| POST | `/pets/{pet}/health-records` | `record_type`, `name`, `recorded_on?`, `issuer?`, `notes?` | 201 `pet` |
-| DELETE | `/pets/{pet}/health-records/{record}` | | 200 `pet` |
-| PATCH | `/health-records/{record}` | `share_summary` | 200 `pet` |
 
 - Pet fields: `name`, `species_id`, `breed_id` or free-text `breed_name`, `sex`, `date_of_birth`, `age_confidence`, `size_category`, `city_or_service_area`, `temperament_tags` (up to 5), `activity_level`, `bio`. Allowed values come from `/pet-options`.
 - `pet` also includes `has_location`, `profile_status`, `completeness`, `missing_fields`, `photos`, `modes`, and `health_records`. See `api/app/Http/Resources/PetResource.php`.
@@ -67,10 +64,29 @@ These require a verified email and current consents (`account:consented`). Every
 - Modes are `breeding`, `playdate`, and `companion`. `details` replaces the whole set for that mode.
 - Photos: JPEG, PNG, or WebP, up to 5 MB and 200–6000 px per side. They are re-encoded as JPEG without metadata. Photo URLs are relative to the base path and need the token.
 - Limits: 10 pets per owner, 6 photos and 50 health records per pet.
-- Adding a health record needs `health_records` consent. Deleting one does not.
-
 - Location is rounded to 0.01° (about 1 km) before storage and is never returned.
-- `share_details` and `share_summary` default to false. Sharing a record needs consent; withdrawing consent unshares all records.
+- `share_details` defaults to false.
+
+### Health records
+Same access rules as pets. Every route returns the `pet`, except document downloads.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | `/pets/{pet}/health-records` | `record_type`, `name`, `recorded_on?`, `issuer?`, `notes?` | 201 `pet` |
+| DELETE | `/pets/{pet}/health-records/{record}` | | 200 `pet` |
+| PATCH | `/health-records/{record}` | any record field, `share_summary?` | 200 `pet` |
+| POST | `/health-records/{record}/documents` | multipart `photo` | 201 `pet` |
+| GET | `/health-records/{record}/documents/{document}` | | JPEG, not cached |
+| DELETE | `/health-records/{record}/documents/{document}` | | 200 `pet` |
+| POST | `/pets/{pet}/verification-requests` | `health_record_id` | 201 `pet` |
+
+- A record includes `source` (`owner_provided`, `document_uploaded`, `professionally_verified`), `verification_status` (`not_submitted`, `submitted`, `under_review`, `verified`, `rejected`, `expired`, `revoked`), `documents: [{ id, url }]`, and `review: { scope, reason, decided_at, expires_at }` or null.
+- Documents follow the photo rules, up to 3 per record. Deleting a record or pet deletes its files.
+- A verification request needs a document. One open or approved request is allowed per record.
+- Changing a record's details or documents resets verification. Changing `share_summary` does not.
+- `share_summary` defaults to false. Candidates show only `id`, `record_type`, `name`, `recorded_on`, and `source`, which is `owner_provided` after a rejection or revocation.
+- Everything except viewing, deleting, and unsharing needs `health_records` consent. Withdrawing it unshares all records and cancels open requests.
+- Decisions are made with `php artisan verification:review` (see the README).
 
 ### Discovery
 Requires `account:consented`.
@@ -122,6 +138,5 @@ Requires `account:consented`. Conversations are addressed by match id and return
 ## Planned
 All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
 
-- **Records:** `POST /health-records/{record}/documents`, `POST /pets/{pet}/verification-requests`
 - **Safety:** `POST /reports`, `GET|POST /blocks`, `DELETE /blocks/{block}`, `DELETE /me`, `POST /me/export`
 - **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`

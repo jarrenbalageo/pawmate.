@@ -217,6 +217,55 @@ class FakePetRepository implements PetRepository {
           ],
         ),
       );
+  Future<Result<Pet>> _record(
+    String recordId,
+    HealthRecord Function(HealthRecord) f,
+  ) => _change(
+    pets.values
+        .firstWhere((p) => p.healthRecords.any((r) => r.id == recordId))
+        .id,
+    (p) => p.copyWith(
+      healthRecords: [
+        for (final r in p.healthRecords) r.id == recordId ? f(r) : r,
+      ],
+    ),
+  );
+
+  HealthRecord _reset(HealthRecord r) => r.copyWith(
+    verification: 'not_submitted',
+    review: null,
+    source: r.documents.isEmpty ? 'owner_provided' : 'document_uploaded',
+  );
+
+  @override
+  Future<Result<Pet>> updateHealthRecord(HealthRecord record) => _record(
+    record.id,
+    (r) => _reset(r.copyWith(type: record.type, name: record.name)),
+  );
+  @override
+  Future<Result<Pet>> addRecordDocument(String recordId, Uint8List bytes) =>
+      _record(
+        recordId,
+        (r) => _reset(
+          r.copyWith(
+            documents: [...r.documents, (id: 'd${_seq++}', url: '/d')],
+          ),
+        ),
+      );
+  @override
+  Future<Result<Pet>> removeRecordDocument(String recordId, String docId) =>
+      _record(
+        recordId,
+        (r) => _reset(
+          r.copyWith(
+            documents: r.documents.where((d) => d.id != docId).toList(),
+          ),
+        ),
+      );
+  @override
+  Future<Result<Pet>> requestVerification(String id, String recordId) =>
+      _record(recordId, (r) => r.copyWith(verification: 'submitted'));
+
   @override
   Future<Result<Pet>> removeHealthRecord(String id, String recordId) => _change(
     id,

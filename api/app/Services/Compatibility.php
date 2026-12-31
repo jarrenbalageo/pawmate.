@@ -131,7 +131,7 @@ class Compatibility
         $this->factor('Reproductive status', $intact ? 'Both owners report their pet isn’t spayed or neutered.' : 'Not shared for both pets.', $intact ?: null, 1);
 
         $records = $other->healthRecords;
-        $verified = $records->isNotEmpty() && $records->every(fn ($r) => $r->verification_status === 'verified');
+        $verified = $records->isNotEmpty() && $records->every(fn ($r) => $r->status() === 'verified');
         $this->factor('Health records', match (true) {
             $records->isEmpty() => 'None shared.',
             $verified => 'Shared records are professionally verified.',

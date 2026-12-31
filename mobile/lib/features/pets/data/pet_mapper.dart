@@ -60,6 +60,19 @@ HealthRecord recordFromJson(Json r) => HealthRecord(
   source: r['source'] as String,
   verification: r['verification_status'] as String? ?? 'not_submitted',
   shared: r['share_summary'] as bool? ?? false,
+  documents: [
+    for (final d in _list(r['documents'] ?? const []))
+      (id: d['id'] as String, url: d['url'] as String),
+  ],
+  review: switch (r['review']) {
+    final Json v => (
+      scope: v['scope'] as String?,
+      reason: v['reason'] as String?,
+      decidedAt: _date(v['decided_at'])?.toLocal(),
+      expiresAt: _date(v['expires_at'])?.toLocal(),
+    ),
+    _ => null,
+  },
 );
 
 Json petToJson(Pet p) => {

@@ -26,8 +26,20 @@ abstract class PetModeSettings with _$PetModeSettings {
   }) = _PetModeSettings;
 }
 
+typedef RecordDocument = ({String id, String url});
+typedef RecordReview = ({
+  String? scope,
+  String? reason,
+  DateTime? decidedAt,
+  DateTime? expiresAt,
+});
+
+const maxRecordDocuments = 3;
+
 @freezed
 abstract class HealthRecord with _$HealthRecord {
+  const HealthRecord._();
+
   const factory HealthRecord({
     @Default('') String id,
     required String type,
@@ -38,7 +50,17 @@ abstract class HealthRecord with _$HealthRecord {
     @Default('owner_provided') String source,
     @Default('not_submitted') String verification,
     @Default(false) bool shared,
+    @Default([]) List<RecordDocument> documents,
+    RecordReview? review,
   }) = _HealthRecord;
+
+  bool get isVerified => source == 'professionally_verified';
+  bool get inReview =>
+      verification == 'submitted' || verification == 'under_review';
+
+  /// Changing the record now would discard an open or approved review.
+  bool get losesReview => inReview || isVerified;
+  bool get canRequestReview => documents.isNotEmpty && !losesReview;
 }
 
 @freezed

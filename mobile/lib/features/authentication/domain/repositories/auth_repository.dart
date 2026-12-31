@@ -33,4 +33,6 @@ abstract interface class AuthRepository {
   Future<Result<void>> resendVerification();
 
   Future<Result<AuthUser>> acceptConsents(List<PendingConsent> consents);
+
+  Future<Result<AuthUser>> withdrawConsent(String type);
 }

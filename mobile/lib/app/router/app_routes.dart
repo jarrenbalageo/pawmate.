@@ -32,6 +32,7 @@ abstract final class AppRoutes {
   static const pets = '/pets';
   static const newPet = '$pets/new';
   static String pet(String id) => '$pets/$id';
+  static String record(String petId, String id) => '$pets/$petId/records/$id';
   static String editPet(String id, {String? step}) =>
       '$pets/$id/edit${step == null ? '' : '?step=$step'}';
 }

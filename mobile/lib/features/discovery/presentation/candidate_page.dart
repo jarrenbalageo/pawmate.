@@ -139,8 +139,11 @@ class CandidatePage extends StatelessWidget {
         ),
         FormSection(
           title: 'Health records',
+          note: c.healthRecords.any((r) => r.isVerified)
+              ? verifiedMeaning
+              : null,
           child: c.healthRecords.isEmpty
-              ? Text('Not provided.', style: muted)
+              ? const NoRecords()
               : Column(
                   children: [
                     for (final r in c.healthRecords) HealthRecordTile(r),

@@ -18,6 +18,8 @@ php artisan test
 
 For sample pets around Baguio, run `php artisan db:seed --class=DemoSeeder` and sign in as `demo@example.com`. Rerun it after activating your own pet so some demo pets like it. The password is in `api/database/seeders/DemoSeeder.php`.
 
+To review health records, run `php artisan verification:review` for open requests, then `php artisan verification:review <id> verified --reviewer=reviewer@example.com --reason="Matches the record." --expires=2027-12-31`. Other decisions are `rejected` and `revoked`.
+
 Locally, verification and reset codes are written to `api/storage/logs/laravel.log`.
 
 ## Mobile

@@ -40,8 +40,7 @@ class CandidateResource
                 'record_type' => $r->record_type,
                 'name' => $r->name,
                 'recorded_on' => $r->recorded_on?->toDateString(),
-                'source' => $r->source,
-                'verification_status' => $r->verification_status,
+                'source' => $r->publicSource(),
             ])->values(),
             'owner' => [
                 'display_name' => $owner->display_name,

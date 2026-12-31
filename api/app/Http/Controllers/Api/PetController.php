@@ -9,6 +9,7 @@ use App\Models\PetPhoto;
 use App\Models\Species;
 use App\Models\User;
 use App\Services\PhotoStorage;
+use App\Services\VerificationService;
 use App\Support\ApiException;
 use App\Support\PetOptions;
 use Illuminate\Http\JsonResponse;
@@ -94,12 +95,14 @@ class PetController extends Controller
         return $this->resource($pet);
     }
 
-    public function destroy(Request $request, string $pet, PhotoStorage $photos): Response
+    public function destroy(Request $request, string $pet, PhotoStorage $photos, VerificationService $verifications): Response
     {
         $pet = self::owned($request, $pet);
         $paths = $pet->photos->flatMap(fn (PetPhoto $p) => [$p->path, $p->thumbnail_path])->all();
+        $documents = $verifications->paths($pet->healthRecords()->getQuery());
         $pet->delete();
         $photos->delete(...$paths);
+        $verifications->deleteFiles($documents);
 
         return response()->noContent();
     }

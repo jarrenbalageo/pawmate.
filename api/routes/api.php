@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\DiscoveryController;
+use App\Http\Controllers\Api\HealthRecordController;
 use App\Http\Controllers\Api\MatchController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PetController;
@@ -64,11 +65,17 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                     Route::put('location', 'putLocation')->middleware('throttle:location');
                     Route::put('modes/{mode}', 'putMode');
                     Route::delete('modes/{mode}', 'destroyMode');
-                    Route::post('health-records', 'storeRecord');
-                    Route::delete('health-records/{record}', 'destroyRecord');
                 });
 
-            Route::patch('health-records/{record}', [PetDetailsController::class, 'updateRecord'])->whereUuid('record');
+            Route::controller(HealthRecordController::class)->whereUuid(['pet', 'record', 'document'])->group(function () {
+                Route::post('pets/{pet}/health-records', 'store');
+                Route::delete('pets/{pet}/health-records/{record}', 'destroy');
+                Route::post('pets/{pet}/verification-requests', 'requestVerification');
+                Route::patch('health-records/{record}', 'update');
+                Route::post('health-records/{record}/documents', 'storeDocument')->middleware('throttle:uploads');
+                Route::get('health-records/{record}/documents/{document}', 'showDocument');
+                Route::delete('health-records/{record}/documents/{document}', 'destroyDocument');
+            });
 
             Route::controller(MatchController::class)->whereUuid('match')->group(function () {
                 Route::post('swipes', 'swipe');

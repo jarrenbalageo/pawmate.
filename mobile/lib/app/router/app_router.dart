@@ -31,6 +31,7 @@ import '../../features/owner_profile/presentation/owner_profile_form_page.dart';
 import '../../features/owner_profile/presentation/profile_page.dart';
 import '../../features/pets/pets_dependencies.dart';
 import '../../features/pets/presentation/bloc/pet_editor_cubit.dart';
+import '../../features/pets/presentation/pages/health_record_page.dart';
 import '../../features/pets/presentation/pages/my_pets_page.dart';
 import '../../features/pets/presentation/pages/pet_detail_page.dart';
 import '../../features/pets/presentation/pages/pet_editor_page.dart';
@@ -226,6 +227,13 @@ GoRouter buildRouter({
       _route(
         '${AppRoutes.pets}/:id',
         (state) => PetDetailPage(petId: state.pathParameters['id']!),
+      ),
+      _route(
+        '${AppRoutes.pets}/:id/records/:record',
+        (state) => HealthRecordPage(
+          petId: state.pathParameters['id']!,
+          recordId: state.pathParameters['record']!,
+        ),
       ),
       _route(
         '${AppRoutes.pets}/:id/edit',

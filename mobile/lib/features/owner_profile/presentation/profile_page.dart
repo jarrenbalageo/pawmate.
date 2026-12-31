@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,8 +10,10 @@ import '../../../core/media/private_image.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
 import '../../authentication/domain/entities/auth_user.dart';
+import '../../authentication/presentation/bloc/session_cubit.dart';
 import '../../authentication/presentation/widgets/logout_button.dart';
 import '../../onboarding/presentation/pages/policy_page.dart';
+import '../../pets/presentation/bloc/pets_cubit.dart';
 import '../domain/owner_profile.dart';
 
 // TODO(settings): notifications, blocked accounts, and account deletion.
@@ -81,16 +84,22 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               AppCard(
                 padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit profile'),
-                  subtitle: Text(
-                    profile.precision == LocationPrecision.city
-                        ? 'Others see your city or area'
-                        : 'Others see an approximate distance',
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => context.push(AppRoutes.editProfile),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: const Text('Edit profile'),
+                      subtitle: Text(
+                        profile.precision == LocationPrecision.city
+                            ? 'Others see your city or area'
+                            : 'Others see an approximate distance',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push(AppRoutes.editProfile),
+                    ),
+                    if (user.healthConsent != null)
+                      _HealthConsentSwitch(granted: user.healthConsentGranted),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -115,4 +124,50 @@ class ProfilePage extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HealthConsentSwitch extends StatefulWidget {
+  const _HealthConsentSwitch({required this.granted});
+  final bool granted;
+
+  @override
+  State<_HealthConsentSwitch> createState() => _HealthConsentSwitchState();
+}
+
+class _HealthConsentSwitchState extends State<_HealthConsentSwitch> {
+  bool _busy = false;
+
+  Future<void> _set(bool on) async {
+    final session = context.read<SessionCubit>();
+    final pets = context.read<PetsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showAppConfirmDialog(
+      context,
+      title: on ? 'Allow health records?' : 'Withdraw consent?',
+      message: on
+          ? 'We store the health records and documents you add. They stay private until you share them.'
+          : 'Your records will be hidden from other owners and pending reviews cancelled. Records stay saved until you delete them.',
+      confirmLabel: on ? 'I consent' : 'Withdraw',
+      destructive: !on,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final failure = await (on
+        ? session.grantHealthConsent()
+        : session.withdrawHealthConsent());
+    if (mounted) setState(() => _busy = false);
+    if (failure != null) {
+      messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    } else if (!on) {
+      await pets.load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    secondary: const Icon(Icons.medical_information_outlined),
+    title: const Text('Health records consent'),
+    value: widget.granted,
+    onChanged: _busy ? null : _set,
+  );
 }

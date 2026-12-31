@@ -29,4 +29,8 @@ abstract interface class PetRepository {
   Future<Result<Pet>> addHealthRecord(String id, HealthRecord record);
   Future<Result<Pet>> shareHealthRecord(String recordId, bool shared);
   Future<Result<Pet>> removeHealthRecord(String id, String recordId);
+  Future<Result<Pet>> updateHealthRecord(HealthRecord record);
+  Future<Result<Pet>> addRecordDocument(String recordId, Uint8List bytes);
+  Future<Result<Pet>> removeRecordDocument(String recordId, String documentId);
+  Future<Result<Pet>> requestVerification(String id, String recordId);
 }

@@ -72,20 +72,35 @@ class HealthRecordTile extends StatelessWidget {
     this.onRemove,
     this.showSharing = false,
     this.onShare,
+    this.onOpen,
   });
   final HealthRecord record;
   final VoidCallback? onRemove;
   final bool showSharing;
   final ValueChanged<bool>? onShare;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final meta = [
-      petLabel(record.type),
-      if (record.recordedOn case final d?)
-        MaterialLocalizations.of(context).formatShortDate(d),
-      record.issuer,
-    ].nonNulls.join(' · ');
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.xs,
+      children: [
+        Text(
+          record.name,
+          style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
+        ),
+        Text(
+          recordMeta(context, record),
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        if (record.notes case final notes? when onOpen == null)
+          Text(notes, style: AppTypography.bodySmall),
+        RecordStatus(record),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
@@ -93,43 +108,29 @@ class HealthRecordTile extends StatelessWidget {
         children: [
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.xs,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  record.name,
-                  style: AppTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  meta,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                if (record.notes case final notes?)
-                  Text(notes, style: AppTypography.bodySmall),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    AppStatusChip(
-                      label: petLabel(record.source),
-                      tone: record.source == 'professionally_verified'
-                          ? AppTone.success
-                          : AppTone.neutral,
-                      icon: Icons.person_outline_rounded,
-                    ),
-                    if (record.verification != 'not_submitted')
-                      AppStatusChip(
-                        label: petLabel(record.verification),
-                        tone: record.verification == 'verified'
-                            ? AppTone.success
-                            : AppTone.info,
+                if (onOpen == null)
+                  details
+                else
+                  Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: onOpen,
+                      borderRadius: BorderRadius.circular(AppSpacing.sm),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(child: details),
+                            const Icon(Icons.chevron_right_rounded),
+                          ],
+                        ),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
                 if (showSharing)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -153,6 +154,57 @@ class HealthRecordTile extends StatelessWidget {
       ),
     );
   }
+}
+
+const verifiedMeaning =
+    'Verified means a reviewer checked that the document matches the record. '
+    'It isn’t a guarantee of health or breeding suitability.';
+
+String recordMeta(BuildContext context, HealthRecord record) => [
+  petLabel(record.type),
+  if (record.recordedOn case final d?)
+    MaterialLocalizations.of(context).formatShortDate(d),
+  record.issuer,
+].nonNulls.join(' · ');
+
+class RecordStatus extends StatelessWidget {
+  const RecordStatus(this.record, {super.key});
+  final HealthRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final (tone, icon) = switch (record.source) {
+      'professionally_verified' => (AppTone.success, Icons.verified_outlined),
+      'document_uploaded' => (AppTone.brand, Icons.description_outlined),
+      _ => (AppTone.neutral, Icons.person_outline_rounded),
+    };
+    return Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      children: [
+        AppStatusChip(label: petLabel(record.source), tone: tone, icon: icon),
+        if (!const {'not_submitted', 'verified'}.contains(record.verification))
+          AppStatusChip(
+            label: petLabel(record.verification),
+            tone: record.inReview ? AppTone.info : AppTone.warning,
+            icon: record.inReview ? Icons.schedule_rounded : null,
+          ),
+      ],
+    );
+  }
+}
+
+class NoRecords extends StatelessWidget {
+  const NoRecords({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: AppStatusChip(
+      label: 'Not provided',
+      icon: Icons.help_outline_rounded,
+    ),
+  );
 }
 
 /// Shows failed actions from [PetsCubit] on whichever pet screen is visible.
