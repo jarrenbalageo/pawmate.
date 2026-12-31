@@ -42,6 +42,8 @@ npm run dev   # http://localhost:3000
 
 `DemoSeeder` adds `admin@example.com`, `moderator@example.com`, and `reviewer@example.com`. To give an existing, verified account access, run `php artisan staff:role you@example.com admin`. Other roles are `moderator`, `reviewer`, and `owner`, which removes access.
 
+Urgent reports email moderators and admins a link to the report. Set `ADMIN_URL` in `api/.env` to the dashboard's address (default `http://localhost:3000`).
+
 Config: `API_URL` (default `http://127.0.0.1:8000/api/v1`) and `NEXT_PUBLIC_TIME_ZONE` (default `Asia/Manila`, set before building). Local uploads skip review unless `PHOTO_AUTO_APPROVE=false` is set in `api/.env`.
 
 The same decisions also work from the command line:

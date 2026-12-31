@@ -26,6 +26,8 @@ return [
         'max_candidates' => 500,
     ],
 
+    'admin_url' => env('ADMIN_URL', 'http://localhost:3000'),
+
     // Absolute path to a Firebase service account JSON. Defaults to storage/app/private/fcm.json.
     'push' => ['credentials' => env('FCM_CREDENTIALS')],
 

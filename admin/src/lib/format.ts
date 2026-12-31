@@ -11,3 +11,8 @@ export const date = (value: string | null) =>
 
 export const dateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: zone }) : "—";
+
+export const UUID = /^[0-9a-f-]{36}$/;
+
+/** Only a report id survives login, which rules out redirects elsewhere. */
+export const reportLink = (id: unknown) => (typeof id === "string" && UUID.test(id) ? `/reports?status=all&id=${id}` : "/");

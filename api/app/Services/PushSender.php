@@ -16,9 +16,7 @@ class PushSender
     public function send(object $notifiable, Notification $notification): void
     {
         $data = $notification->toArray($notifiable);
-        defer(fn () => $this->push($notifiable->id, $data['title'], $data['body'], [
-            'type' => $data['type'], 'match_id' => $data['match_id'],
-        ]));
+        defer(fn () => $this->push($notifiable->id, $data['title'], $data['body'], array_diff_key($data, ['title' => 1, 'body' => 1])));
     }
 
     private function push(string $userId, string $title, string $body, array $data): void
@@ -33,6 +31,8 @@ class PushSender
             ->where(fn ($q) => $q->whereNull('t.expires_at')->orWhere('t.expires_at', '>', now()))
             ->pluck('device_tokens.token');
 
+        $key = $data['match_id'] ?? $data['record_id'] ?? $data['type'];
+
         foreach ($tokens as $token) {
             try {
                 $response = Http::withToken($this->accessToken($account))->timeout(5)->post(
@@ -41,8 +41,8 @@ class PushSender
                         'fid' => $token, // Devices register their Firebase Installation ID.
                         'notification' => ['title' => $title, 'body' => $body],
                         'data' => $data,
-                        'android' => ['collapse_key' => $data['match_id'] ?? null, 'notification' => ['tag' => $data['match_id'] ?? null]],
-                        'apns' => ['headers' => ['apns-collapse-id' => $data['match_id'] ?? ''], 'payload' => ['aps' => ['sound' => 'default']]],
+                        'android' => ['collapse_key' => $key, 'notification' => ['tag' => $key]],
+                        'apns' => ['headers' => ['apns-collapse-id' => $key], 'payload' => ['aps' => ['sound' => 'default']]],
                     ]],
                 );
                 if ($response->status() === 404) {

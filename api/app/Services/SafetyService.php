@@ -10,9 +10,11 @@ use App\Models\PetMatch;
 use App\Models\PetPhoto;
 use App\Models\Report;
 use App\Models\User;
+use App\Notifications\UrgentReport;
 use App\Support\ApiException;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SafetyService
@@ -64,7 +66,7 @@ class SafetyService
         [$pet, $message] = $this->subject($reporterId, $data['subject_type'], $data['subject_id']);
         $key = ['reporter_id' => $reporterId, 'subject_type' => $data['subject_type'], 'subject_id' => $data['subject_id']];
 
-        return DB::transaction(function () use ($reporterId, $data, $pet, $message, $key) {
+        $report = DB::transaction(function () use ($reporterId, $data, $pet, $message, $key) {
             User::whereKey($reporterId)->lockForUpdate()->first();
             $report = Report::where($key)->whereIn('status', Report::OPEN)->first() ?? Report::create($key + [
                 'reason' => $data['reason'],
@@ -87,6 +89,29 @@ class SafetyService
 
             return $report;
         });
+
+        if ($report->wasRecentlyCreated && $report->priority === 'urgent') {
+            defer(fn () => $this->alertStaff($report, [$reporterId, $pet->owner_id]));
+        }
+
+        return $report;
+    }
+
+    private function alertStaff(Report $report, array $involved): void
+    {
+        $roles = array_keys(array_filter(User::PERMISSIONS, fn ($p) => in_array('moderate', $p, true)));
+        $staff = User::whereIn('role', $roles)->where('status', 'active')->whereNotNull('email_verified_at')
+            ->whereNotIn('id', $involved)->get();
+        if ($staff->isEmpty()) {
+            Log::warning('No staff to alert about an urgent report', ['report_id' => $report->id]);
+        }
+        foreach ($staff as $user) {
+            try {
+                $user->notify(new UrgentReport($report->id));
+            } catch (\Throwable $e) {
+                Log::error('Urgent report alert failed', ['report_id' => $report->id, 'user_id' => $user->id, 'error' => $e::class]);
+            }
+        }
     }
 
     public function moderate(Report $report, User $moderator, string $action, string $reason): void

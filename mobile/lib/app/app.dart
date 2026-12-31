@@ -94,10 +94,15 @@ class _AppState extends State<App> {
           theme: AppTheme.light,
           routerConfig: _router,
           builder: (_, child) => BlocListener<InboxCubit, InboxState>(
-            listenWhen: (a, b) =>
-                a.alert != b.alert && b.alert?.kind == AlertKind.newMatch,
-            listener: (_, _) {
-              if (_matches.state.matches != null) _matches.load();
+            listenWhen: (a, b) => a.alert != b.alert && b.alert != null,
+            listener: (_, s) {
+              switch (s.alert!.target.kind) {
+                case AlertKind.newMatch when _matches.state.matches != null:
+                  _matches.load();
+                case AlertKind.reviewDecided when _pets.state.pets != null:
+                  _pets.load();
+                default:
+              }
             },
             child: ActivityHost(
               onOpen: (target) => _router.push(alertRoute(target)),

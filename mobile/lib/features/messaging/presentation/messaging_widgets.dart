@@ -64,8 +64,9 @@ String shortTime(BuildContext context, DateTime at) {
 }
 
 String alertRoute(AlertTarget t) => switch (t.kind) {
-  AlertKind.newMatch => AppRoutes.match(t.matchId),
-  AlertKind.newMessage => AppRoutes.chat(t.matchId),
+  AlertKind.newMatch => AppRoutes.match(t.id),
+  AlertKind.newMessage => AppRoutes.chat(t.id),
+  AlertKind.reviewDecided => AppRoutes.record(t.petId!, t.id),
 };
 
 /// Overlays new activity and follows tapped push notifications.
@@ -159,12 +160,12 @@ class _ActivityHostState extends State<ActivityHost> {
               child: Row(
                 spacing: 12,
                 children: [
-                  Icon(
-                    alert.kind == AlertKind.newMatch
-                        ? Icons.handshake_rounded
-                        : Icons.chat_bubble_rounded,
-                    color: AppColors.surface,
-                  ),
+                  Icon(switch (alert.target.kind) {
+                    AlertKind.newMatch => Icons.handshake_rounded,
+                    AlertKind.newMessage => Icons.chat_bubble_rounded,
+                    AlertKind.reviewDecided =>
+                      Icons.medical_information_rounded,
+                  }, color: AppColors.surface),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),

@@ -7,11 +7,15 @@ use App\Models\Pet;
 use App\Models\User;
 use App\Models\Verification;
 use App\Notifications\DataExport;
+use App\Notifications\UrgentReport;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -638,6 +642,78 @@ class DiscoveryTest extends TestCase
         $pet->owner->consents()->where('type', 'health_records')->update(['withdrawn_at' => now()]);
         $this->admin($as, 'GET', $url)->assertJsonPath('data.documents', []);
         $this->admin($as, 'GET', $doc)->assertNotFound();
+    }
+
+    private function staffUser(string $role, string $status = 'active'): User
+    {
+        $user = User::factory()->create()->forceFill(['role' => $role, 'status' => $status]);
+        $user->save();
+
+        return $user;
+    }
+
+    public function test_urgent_reports_alert_uninvolved_staff(): void
+    {
+        Notification::fake();
+        $moderator = $this->staffUser('moderator');
+        $admin = $this->staffUser('admin');
+        $this->staffUser('reviewer');
+        $this->staffUser('moderator', 'suspended');
+        $other = $this->pet('Secretname');
+        $other->owner->forceFill(['role' => 'moderator'])->save();
+        $this->mine()->owner->forceFill(['role' => 'admin'])->save();
+
+        $this->reportOn('pet', $this->pet('Calm')->id)->assertCreated();
+        Notification::assertNothingSent();
+
+        $id = $this->reportOn('pet', $other->id, ['reason' => 'animal_abuse', 'details' => 'Private details'])->assertCreated()->json('data.id');
+        $this->reportOn('pet', $other->id, ['reason' => 'animal_abuse'])->assertOk();
+        Notification::assertSentTimes(UrgentReport::class, 2);
+        Notification::assertSentTo([$moderator, $admin], UrgentReport::class, function (UrgentReport $n) use ($id, $admin) {
+            $mail = $n->toMail($admin);
+            $text = $mail->subject.implode(' ', $mail->introLines);
+
+            return str_ends_with($mail->actionUrl, "/open/{$id}") && ! str_contains($text, 'Secretname') && ! str_contains($text, 'Private');
+        });
+    }
+
+    public function test_failed_alert_keeps_the_report(): void
+    {
+        $this->staffUser('moderator');
+        $other = $this->pet('Other');
+        $this->mine();
+        Event::listen(NotificationSending::class, fn () => throw new \RuntimeException('Mail is down'));
+        Log::spy();
+
+        $this->reportOn('pet', $other->id, ['reason' => 'animal_abuse'])->assertCreated();
+        $this->assertDatabaseCount('reports', 1);
+        Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_owners_hear_about_review_decisions(): void
+    {
+        $pet = $this->mine();
+        $record = $pet->healthRecords()->create(['record_type' => 'vaccination', 'name' => 'Rabies']);
+        $this->upload($record->id)->assertCreated();
+        $this->postJson(self::API."/pets/{$pet->id}/verification-requests", ['health_record_id' => $record->id])->assertCreated();
+        $reviewer = $this->staffUser('reviewer');
+        $alerts = fn () => $this->getJson(self::API.'/notifications')->assertOk();
+
+        $this->review('verified', $reviewer)->assertSuccessful();
+        $res = $alerts()->assertJsonPath('data.alerts.0.type', 'review_decided')
+            ->assertJsonPath('data.alerts.0.pet_id', $pet->id)->assertJsonPath('data.alerts.0.record_id', $record->id);
+        $this->assertStringNotContainsString('Rabies', $res->getContent());
+        $this->assertStringNotContainsString('Checked the document', $res->getContent());
+        $this->postJson(self::API.'/notifications/read')->assertNoContent();
+
+        $as = $this->staff('reviewer');
+        $this->admin($as, 'PATCH', '/verifications/'.Verification::value('id'), ['action' => 'revoked', 'reason' => 'Wrong pet.'])->assertOk();
+        $this->app['auth']->forgetGuards();
+        Sanctum::actingAs($pet->owner);
+        $alerts()->assertJsonCount(1, 'data.alerts');
+
+        $this->deleteJson(self::API."/pets/{$pet->id}/health-records/{$record->id}")->assertOk();
+        $alerts()->assertJsonCount(0, 'data.alerts');
     }
 
     public function test_demo_seeder_is_idempotent(): void

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\HealthRecord;
+use App\Models\Pet;
+use App\Notifications\ReviewDecided;
 use App\Services\MatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,8 +29,12 @@ class NotificationController extends Controller
             ->selectRaw('conversations.match_id, count(*) as total')
             ->pluck('total', 'conversations.match_id');
 
+        $records = HealthRecord::whereIn('pet_id', Pet::where('owner_id', $user->id)->select('id'))->select('id');
         $alerts = $user->unreadNotifications()
-            ->whereIn(DB::raw("(data::json->>'match_id')::uuid"), $visible)
+            ->where(fn ($q) => $q->whereIn(DB::raw("(data::json->>'match_id')::uuid"), $visible)
+                ->when($user->hasConsent('health_records'), fn ($q) => $q->orWhere(fn ($q) => $q
+                    ->where('type', ReviewDecided::TYPE)
+                    ->whereIn(DB::raw("(data::json->>'record_id')::uuid"), $records))))
             ->limit(20)->get()
             ->map(fn ($n) => ['id' => $n->id] + $n->data + ['created_at' => $n->created_at->toIso8601String()]);
 

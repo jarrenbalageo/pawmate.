@@ -7,6 +7,7 @@ use App\Models\HealthRecordDocument;
 use App\Models\Pet;
 use App\Models\User;
 use App\Models\Verification;
+use App\Notifications\ReviewDecided;
 use App\Support\ApiException;
 use App\Support\Audit;
 use Carbon\CarbonInterface;
@@ -103,6 +104,10 @@ class VerificationService
                 'verification_id' => $verification->id, 'evidence' => $evidence, 'expires_at' => $expires?->toIso8601String(),
             ]);
         });
+
+        if ($owner->isActive() && $owner->hasConsent('health_records')) {
+            $owner->notify(new ReviewDecided($verification->pet_id, $verification->health_record_id));
+        }
     }
 
     /** @return list<string> */

@@ -69,12 +69,13 @@ Not built: breeder verification and screening guidance. Signed-in users land on 
 - Other owners see only the source label. Pending and expired reviews show as "Document uploaded", and rejected or revoked ones as "Owner provided".
 - Editing a record or its documents resets verification, so a badge never covers content nobody reviewed.
 - Expiry is optional and applied when a record is read.
+- Owners get an in-app and push alert for each decision. Its text is generic, so the outcome and health details stay off the lock screen.
 - Withdrawing consent unshares records and cancels open reviews. Records and past decisions stay until the owner deletes them.
 - Reviewers decide in the admin dashboard or with `php artisan verification:review`. Every request, cancellation, and decision is written to `audit_logs`.
 
 ### Safety and account
 - Blocking hides both owners from each other and permanently ends their matches. The blocked owner isn't told.
-- Reports keep a snapshot of the reported owner name, pet, and message, so evidence survives deletion. Abuse reports are marked urgent, but nobody is alerted yet.
+- Reports keep a snapshot of the reported owner name, pet, and message, so evidence survives deletion. Abuse reports are marked urgent and email every active moderator and admin except those involved. The email holds only a dashboard link. A failed send is logged and isn't retried.
 - Moderators act in the admin dashboard or with `php artisan reports:review`. Actions go to `moderation_actions` and `audit_logs`. Suspensions last until restored.
 - Account deletion is immediate and removes the profile, pets, files, consents, matches, and whole conversations. Reports, moderation actions, and audit logs are kept. This policy is provisional.
 - Data export is a JSON file sent by email. It includes only the owner's own messages and lists photos and documents without attaching them.
@@ -107,10 +108,10 @@ Not built: breeder verification and screening guidance. Signed-in users land on 
 `mobile/test/screens_test.dart` checks tap targets, screen reader labels, contrast, large text, and recovery from load errors across the main screens.
 
 ## TODO
-- Alert moderators to urgent reports, and define an escalation process for animal abuse.
-- Notify owners when a review is decided, and consider PDF documents.
+- Define an escalation process for animal abuse, including response times and who follows up.
+- Consider PDF health documents.
 - Set up APNs for iOS push (see the README).
-- Move push to a queue, and consider WebSockets for chat, before launch.
+- Move push and urgent report emails to a queue with retries, and consider WebSockets for chat, before launch.
 - Move photos and health documents to object storage before launch.
 - Add two-factor sign-in for staff and forward client IPs from the dashboard, whose logins share one per-IP limit.
 - Serve policy text from the server so the accepted version always matches what was shown.

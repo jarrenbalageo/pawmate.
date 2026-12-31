@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { call, SESSION } from "@/lib/api";
+import { reportLink } from "@/lib/format";
 
 const TARGET = /^\/(reports|accounts|pets|photos|verifications)\/[0-9a-f-]{36}$/;
 
@@ -20,7 +21,7 @@ export async function login(_: string | null, form: FormData): Promise<string | 
     expires: new Date(res.data.data.expires_at),
     path: "/",
   });
-  redirect("/");
+  redirect(reportLink(form.get("report")));
 }
 
 export async function logout() {

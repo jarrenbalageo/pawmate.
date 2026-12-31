@@ -133,6 +133,7 @@ Requires `account:consented`. Conversations are addressed by match id and return
 - `message` is `{ id, client_id, body, mine, read, sent_at }`. `client_id` is null on received messages. `before` takes a message id.
 - Sending is limited to 30 messages a minute.
 - An alert is `{ id, type, match_id, title, body, created_at }`. `type` is `new_match` or `new_message`. Push notifications carry `type` and `match_id`.
+- A `review_decided` alert carries `pet_id` and `record_id` in place of `match_id`, in push too. It is sent when a record is verified, rejected, or revoked, and its text names neither the record nor the outcome.
 - `token` is the device's Firebase Installation ID. It belongs to the session that registered it and is removed on logout.
 
 ### Safety and account
@@ -147,7 +148,7 @@ Reporting and blocking require `account:consented`. `subject_type` and `subject_
 | POST | `/me/export` | | 204, emails a JSON file. Requires `account:verified` |
 | DELETE | `/me` | `password` | 204. Works before verification or consent |
 
-- `reason` is `animal_abuse`, `harassment`, `scam`, `fake_profile`, `inappropriate`, `spam`, or `other`. `animal_abuse` is urgent. Reports are limited to 20 an hour.
+- `reason` is `animal_abuse`, `harassment`, `scam`, `fake_profile`, `inappropriate`, `spam`, or `other`. `animal_abuse` is urgent and emails active moderators and admins. Reports are limited to 20 an hour.
 - Only visible pets, the user's own matches, and messages they received can be reported.
 - Blocking ends every match between the two owners. Unblocking doesn't restore them.
 - Moderators act through the [admin routes](#admin) or `php artisan reports:review`.

@@ -603,7 +603,7 @@ $ChatMessageCopyWith<$Res>? get lastMessage {
 /// @nodoc
 mixin _$ActivityAlert {
 
- String get id; AlertKind get kind; String get matchId; String get title; String get body;
+ String get id; AlertTarget get target; String get title; String get body;
 /// Create a copy of ActivityAlert
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -615,20 +615,20 @@ $ActivityAlertCopyWith<ActivityAlert> get copyWith => _$ActivityAlertCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as ActivityAlert;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ActivityAlert&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.matchId, _this.matchId) || other.matchId == _this.matchId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ActivityAlert&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.target, _this.target) || other.target == _this.target)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ActivityAlert;
-  return Object.hash(runtimeType,_this.id,_this.kind,_this.matchId,_this.title,_this.body);
+  return Object.hash(runtimeType,_this.id,_this.target,_this.title,_this.body);
 }
 
 @override
 String toString() {
   final _this = this as ActivityAlert;
-  return 'ActivityAlert(id: ${_this.id}, kind: ${_this.kind}, matchId: ${_this.matchId}, title: ${_this.title}, body: ${_this.body})';
+  return 'ActivityAlert(id: ${_this.id}, target: ${_this.target}, title: ${_this.title}, body: ${_this.body})';
 }
 
 
@@ -639,7 +639,7 @@ abstract mixin class $ActivityAlertCopyWith<$Res>  {
   factory $ActivityAlertCopyWith(ActivityAlert value, $Res Function(ActivityAlert) _then) = _$ActivityAlertCopyWithImpl;
 @useResult
 $Res call({
- String id, AlertKind kind, String matchId, String title, String body
+ String id, AlertTarget target, String title, String body
 });
 
 
@@ -656,12 +656,11 @@ class _$ActivityAlertCopyWithImpl<$Res>
 
 /// Create a copy of ActivityAlert
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? matchId = null,Object? title = null,Object? body = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? target = null,Object? title = null,Object? body = null,}) {
   return _then(ActivityAlert(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as AlertKind,matchId: null == matchId ? _self.matchId : matchId // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,target: null == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
+as AlertTarget,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,
   ));
@@ -748,10 +747,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  AlertKind kind,  String matchId,  String title,  String body)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  AlertTarget target,  String title,  String body)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ActivityAlert() when $default != null:
-return $default(_that.id,_that.kind,_that.matchId,_that.title,_that.body);case _:
+return $default(_that.id,_that.target,_that.title,_that.body);case _:
   return orElse();
 
 }
@@ -769,10 +768,10 @@ return $default(_that.id,_that.kind,_that.matchId,_that.title,_that.body);case _
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  AlertKind kind,  String matchId,  String title,  String body)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  AlertTarget target,  String title,  String body)  $default,) {final _that = this;
 switch (_that) {
 case _ActivityAlert():
-return $default(_that.id,_that.kind,_that.matchId,_that.title,_that.body);case _:
+return $default(_that.id,_that.target,_that.title,_that.body);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -789,10 +788,10 @@ return $default(_that.id,_that.kind,_that.matchId,_that.title,_that.body);case _
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  AlertKind kind,  String matchId,  String title,  String body)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  AlertTarget target,  String title,  String body)?  $default,) {final _that = this;
 switch (_that) {
 case _ActivityAlert() when $default != null:
-return $default(_that.id,_that.kind,_that.matchId,_that.title,_that.body);case _:
+return $default(_that.id,_that.target,_that.title,_that.body);case _:
   return null;
 
 }
@@ -803,13 +802,12 @@ return $default(_that.id,_that.kind,_that.matchId,_that.title,_that.body);case _
 /// @nodoc
 
 
-class _ActivityAlert extends ActivityAlert {
-  const _ActivityAlert({required this.id, required this.kind, required this.matchId, required this.title, required this.body}): super._();
+class _ActivityAlert implements ActivityAlert {
+  const _ActivityAlert({required this.id, required this.target, required this.title, required this.body});
   
 
 @override final  String id;
-@override final  AlertKind kind;
-@override final  String matchId;
+@override final  AlertTarget target;
 @override final  String title;
 @override final  String body;
 
@@ -823,18 +821,18 @@ _$ActivityAlertCopyWith<_ActivityAlert> get copyWith => __$ActivityAlertCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ActivityAlert&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.matchId, matchId) || other.matchId == matchId)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ActivityAlert&&(identical(other.id, id) || other.id == id)&&(identical(other.target, target) || other.target == target)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,kind,matchId,title,body);
+    return Object.hash(runtimeType,id,target,title,body);
 }
 
 @override
 String toString() {
-    return 'ActivityAlert(id: $id, kind: $kind, matchId: $matchId, title: $title, body: $body)';
+    return 'ActivityAlert(id: $id, target: $target, title: $title, body: $body)';
 }
 
 
@@ -845,7 +843,7 @@ abstract mixin class _$ActivityAlertCopyWith<$Res> implements $ActivityAlertCopy
   factory _$ActivityAlertCopyWith(_ActivityAlert value, $Res Function(_ActivityAlert) _then) = __$ActivityAlertCopyWithImpl;
 @override @useResult
 $Res call({
- String id, AlertKind kind, String matchId, String title, String body
+ String id, AlertTarget target, String title, String body
 });
 
 
@@ -862,12 +860,11 @@ class __$ActivityAlertCopyWithImpl<$Res>
 
 /// Create a copy of ActivityAlert
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? matchId = null,Object? title = null,Object? body = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? target = null,Object? title = null,Object? body = null,}) {
   return _then(_ActivityAlert(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as AlertKind,matchId: null == matchId ? _self.matchId : matchId // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,target: null == target ? _self.target : target // ignore: cast_nullable_to_non_nullable
+as AlertTarget,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,
   ));

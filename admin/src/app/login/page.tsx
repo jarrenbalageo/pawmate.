@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { login } from "@/app/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ export default function LoginPage() {
         <CardHeader><CardTitle><h1>Pawmate Admin</h1></CardTitle></CardHeader>
         <CardContent>
           <form action={action}>
+            <Suspense><ReturnTo /></Suspense>
             <FieldGroup>
               {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
               <Field>
@@ -35,4 +37,9 @@ export default function LoginPage() {
       </Card>
     </main>
   );
+}
+
+function ReturnTo() {
+  const report = useSearchParams().get("report");
+  return report && <input type="hidden" name="report" value={report} />;
 }
