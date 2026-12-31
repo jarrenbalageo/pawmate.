@@ -10,6 +10,8 @@ class AppPage extends StatelessWidget {
     super.key,
     required this.children,
     this.title,
+    this.appBarTitle,
+    this.appBarSubtitle,
     this.actions = const [],
     this.showAppBar = true,
     this.appBarActions,
@@ -17,6 +19,8 @@ class AppPage extends StatelessWidget {
   });
 
   final String? title;
+  final String? appBarTitle;
+  final String? appBarSubtitle;
   final List<Widget> children;
   final List<Widget> actions;
   final bool showAppBar;
@@ -28,16 +32,42 @@ class AppPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: showAppBar ? AppBar(actions: appBarActions) : null,
+      appBar: showAppBar
+          ? AppBar(
+              centerTitle: appBarTitle != null,
+              title: appBarTitle == null
+                  ? null
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          appBarTitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.h3.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (appBarSubtitle != null)
+                          Text(
+                            appBarSubtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+              actions: appBarActions,
+            )
+          : null,
       bottomNavigationBar: bottomBar == null
           ? null
           : DecoratedBox(
               decoration: const BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.card),
-                ),
-                boxShadow: AppElevation.floating,
+                color: AppColors.background,
+                border: Border(top: BorderSide(color: AppColors.hairline)),
               ),
               child: SafeArea(
                 child: Center(

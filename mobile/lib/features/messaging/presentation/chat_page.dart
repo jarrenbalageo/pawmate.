@@ -356,15 +356,11 @@ class _Bubble extends StatelessWidget {
                       color: failed
                           ? AppColors.dangerSoft
                           : mine
-                          ? AppColors.primary
+                          ? AppColors.primaryDark
                           : AppColors.surface,
-                      border: mine && !failed
-                          ? null
-                          : Border.all(
-                              color: failed
-                                  ? AppColors.danger
-                                  : AppColors.hairline,
-                            ),
+                      border: failed
+                          ? Border.all(color: AppColors.danger)
+                          : null,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(AppRadius.tile),
                         topRight: const Radius.circular(AppRadius.tile),
@@ -470,13 +466,13 @@ class _ComposerState extends State<_Composer> {
                 vertical: 12,
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.card),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
                 borderSide: const BorderSide(color: AppColors.controlBorder),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.card),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
                 borderSide: const BorderSide(
-                  color: AppColors.primary,
+                  color: AppColors.primaryDark,
                   width: 2,
                 ),
               ),
@@ -488,7 +484,7 @@ class _ComposerState extends State<_Composer> {
           builder: (_, value, _) => IconButton.filled(
             tooltip: 'Send',
             style: IconButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.primaryDark,
               foregroundColor: AppColors.surface,
               disabledBackgroundColor: AppColors.surfaceMuted,
               disabledForegroundColor: AppColors.textSecondaryStrong,

@@ -92,8 +92,8 @@ abstract final class AppTheme {
           (states) => states.contains(WidgetState.disabled)
               ? AppColors.surfaceMuted
               : states.contains(WidgetState.pressed)
-              ? AppColors.primaryDark
-              : AppColors.primary,
+              ? AppColors.primary
+              : AppColors.primaryDark,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
@@ -113,8 +113,8 @@ abstract final class AppTheme {
           (s) => s.contains(WidgetState.disabled)
               ? AppColors.surfaceMuted
               : s.contains(WidgetState.pressed)
-              ? AppColors.primaryTint
-              : AppColors.primarySoft,
+              ? AppColors.primarySoft
+              : AppColors.surface,
         ),
         side: const WidgetStatePropertyAll(BorderSide.none),
       ),
@@ -132,7 +132,7 @@ abstract final class AppTheme {
         color: AppColors.surface,
       ),
       actionTextColor: AppColors.primaryTint,
-      shape: _shape(AppRadius.button),
+      shape: _shape(AppRadius.tile),
       elevation: 0,
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -195,22 +195,13 @@ abstract final class AppTheme {
       color: AppColors.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: _shape(
-        AppRadius.card,
-        const BorderSide(color: AppColors.hairline),
-      ),
+      shape: _shape(AppRadius.card),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.surface,
       selectedColor: AppColors.primaryDark,
       checkmarkColor: AppColors.surface,
-      side: WidgetStateBorderSide.resolveWith(
-        (s) => BorderSide(
-          color: s.contains(WidgetState.selected)
-              ? AppColors.primaryDark
-              : AppColors.controlBorder,
-        ),
-      ),
+      side: const BorderSide(color: Colors.transparent),
       labelStyle: AppTypography.label.copyWith(
         color: WidgetStateColor.resolveWith(
           (s) => s.contains(WidgetState.selected)
@@ -218,7 +209,7 @@ abstract final class AppTheme {
               : AppColors.textPrimary,
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       shape: const StadiumBorder(),
     ),
     dialogTheme: DialogThemeData(
@@ -228,38 +219,39 @@ abstract final class AppTheme {
       contentTextStyle: AppTypography.body,
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: AppColors.surface,
-      modalBackgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
+      modalBackgroundColor: AppColors.background,
       showDragHandle: true,
       dragHandleColor: AppColors.sand,
       dragHandleSize: Size(40, 5),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.card),
+          top: Radius.circular(AppRadius.deck),
         ),
       ),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.hairline, space: 1),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.primaryDark,
+      backgroundColor: AppColors.primaryDark,
+      indicatorColor: AppColors.surface,
       indicatorShape: const StadiumBorder(),
-      height: 72,
+      height: 68,
       elevation: 0,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
+          size: 22,
           color: states.contains(WidgetState.selected)
-              ? AppColors.surface
-              : AppColors.textSecondary,
+              ? AppColors.primaryDark
+              : AppColors.surface,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? AppTypography.caption.copyWith(
-                color: AppColors.primaryDark,
+                color: AppColors.surface,
                 fontWeight: FontWeight.w700,
               )
-            : AppTypography.caption.copyWith(color: AppColors.textSecondary),
+            : AppTypography.caption.copyWith(color: AppColors.primaryTint),
       ),
     ),
   );

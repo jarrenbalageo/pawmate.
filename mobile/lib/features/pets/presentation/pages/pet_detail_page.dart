@@ -56,7 +56,16 @@ class PetDetailPage extends StatelessWidget {
     final cubit = context.read<PetsCubit>();
     final editable = pet.status != PetStatus.suspended;
     final muted = AppTypography.body.copyWith(color: AppColors.textSecondary);
+    final ageText = petAge(pet) ?? 'Not set';
+    final sizeText = pet.size != null ? petLabel(pet.size!) : 'Not set';
+    final placeLine = [
+      petSummary(pet),
+      pet.city ?? '',
+    ].where((s) => s.isNotEmpty).join(' · ');
+
     return AppPage(
+      appBarTitle: pet.name,
+      appBarSubtitle: pet.breedName ?? pet.speciesName,
       actions: [
         if (editable)
           AppButton(
@@ -87,24 +96,39 @@ class PetDetailPage extends StatelessWidget {
       children: [
         if (pet.photos.isNotEmpty) ...[
           PetGallery(name: pet.name, photos: pet.photos),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
         ],
-        Semantics(
-          header: true,
-          child: Text(pet.name, style: AppTypography.display),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          [
-            petSummary(pet),
-            pet.city ?? '',
-          ].where((s) => s.isNotEmpty).join(' · '),
-          style: muted,
+        PetStatPair(
+          left: (icon: Icons.cake_outlined, label: 'Age', value: ageText),
+          right: (
+            icon: Icons.straighten_rounded,
+            label: 'Size',
+            value: sizeText,
+          ),
         ),
         const SizedBox(height: AppSpacing.smd),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: PetStatusChip(pet.status),
+        PetAboutCard(
+          bio: pet.bio ?? 'No description yet.',
+          subtitle: placeLine,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            PetStatusChip(pet.status),
+            if (pet.activity case final a?)
+              AppStatusChip(
+                label: '${petLabel(a)} activity',
+                icon: Icons.directions_run_rounded,
+              ),
+            for (final t in pet.temperament)
+              AppStatusChip(
+                label: petLabel(t),
+                tone: AppTone.brand,
+                icon: Icons.tag_rounded,
+              ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
         AppCard(
@@ -121,38 +145,6 @@ class PetDetailPage extends StatelessWidget {
                   context.push(AppRoutes.editPet(pet.id, step: field)),
             ),
           ),
-        FormSection(
-          title: 'About',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpacing.md,
-            children: [
-              Text(pet.bio ?? 'No description yet.', style: AppTypography.body),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  if (pet.size case final s?)
-                    AppStatusChip(
-                      label: '${petLabel(s)} size',
-                      icon: Icons.straighten_rounded,
-                    ),
-                  if (pet.activity case final a?)
-                    AppStatusChip(
-                      label: '${petLabel(a)} activity',
-                      icon: Icons.directions_run_rounded,
-                    ),
-                  for (final t in pet.temperament)
-                    AppStatusChip(
-                      label: petLabel(t),
-                      tone: AppTone.brand,
-                      icon: Icons.tag_rounded,
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
         FormSection(
           title: 'Modes',
           child: pet.modes.isEmpty

@@ -5,6 +5,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_state_views.dart';
+import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../domain/safety.dart';
@@ -65,9 +66,11 @@ class _BlockedAccountsPageState extends State<BlockedAccountsPage> {
             constraints: const BoxConstraints(
               maxWidth: AppSpacing.maxContentWidth,
             ),
-            child: ListView.builder(
-              padding: const EdgeInsets.all(AppSpacing.md),
+            child: ListView.separated(
+              padding: const EdgeInsets.all(AppSpacing.page),
               itemCount: list.length + (state.hasMore ? 1 : 0),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppSpacing.smd),
               itemBuilder: (context, i) => i == list.length
                   ? AppButton(
                       label: 'Show more',
@@ -75,14 +78,24 @@ class _BlockedAccountsPageState extends State<BlockedAccountsPage> {
                       isLoading: state.busy,
                       onPressed: () => _run(_cubit.loadMore()),
                     )
-                  : ListTile(
-                      title: Text(list[i].name),
-                      subtitle: Text(
-                        'Blocked ${MaterialLocalizations.of(context).formatShortDate(list[i].blockedAt)}',
+                  : AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xs,
                       ),
-                      trailing: TextButton(
-                        onPressed: () => _unblock(list[i]),
-                        child: const Text('Unblock'),
+                      child: ListTile(
+                        leading: const IconTile(
+                          Icons.block_rounded,
+                          tone: AppTone.neutral,
+                        ),
+                        title: Text(list[i].name),
+                        subtitle: Text(
+                          'Blocked ${MaterialLocalizations.of(context).formatShortDate(list[i].blockedAt)}',
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => _unblock(list[i]),
+                          child: const Text('Unblock'),
+                        ),
                       ),
                     ),
             ),

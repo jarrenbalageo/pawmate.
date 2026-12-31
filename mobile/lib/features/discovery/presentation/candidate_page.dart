@@ -44,7 +44,12 @@ class CandidatePage extends StatelessWidget {
         if (c.detailValues(key) case final v when v.isNotEmpty) key: v,
     };
 
+    final ageText = ageLabel(c.ageMonths, c.ageConfidence) ?? 'Unknown';
+    final sizeText = petLabel(c.size);
+
     return AppPage(
+      appBarTitle: c.name,
+      appBarSubtitle: c.breed,
       appBarActions: [
         menu ??
             SafetyMenu(
@@ -64,32 +69,33 @@ class CandidatePage extends StatelessWidget {
           : action,
       children: [
         PetGallery(name: c.name, photos: c.photos),
-        const SizedBox(height: AppSpacing.lg),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppStatusChip(
-            label: mode.label,
-            tone: mode.tone,
-            icon: mode.icon,
+        const SizedBox(height: AppSpacing.md),
+        PetStatPair(
+          left: (
+            icon: Icons.cake_outlined,
+            label: 'Age',
+            value: ageText,
+          ),
+          right: (
+            icon: Icons.straighten_rounded,
+            label: 'Size',
+            value: sizeText,
           ),
         ),
         const SizedBox(height: AppSpacing.smd),
-        Semantics(
-          header: true,
-          child: Text(c.name, style: AppTypography.display),
+        PetAboutCard(
+          bio: c.bio,
+          subtitle: '${c.summary} · ${c.place}',
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text('${c.summary}\n${c.place}', style: muted),
-        const SizedBox(height: AppSpacing.md),
-        Text(c.bio, style: AppTypography.body),
         const SizedBox(height: AppSpacing.md),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
             AppStatusChip(
-              label: '${petLabel(c.size)} size',
-              icon: Icons.straighten_rounded,
+              label: mode.label,
+              tone: mode.tone,
+              icon: mode.icon,
             ),
             AppStatusChip(
               label: '${petLabel(c.activity)} activity',

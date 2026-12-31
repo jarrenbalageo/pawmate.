@@ -17,19 +17,20 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadius {
-  static const double sm = 8;
-  static const double input = 14;
-  static const double button = 16;
-  static const double tile = 20;
-  static const double card = 24;
+  static const double sm = 10;
+  static const double input = 18;
+  static const double button = 999;
+  static const double tile = 22;
+  static const double card = 28;
+  static const double deck = 32;
   static const double pill = 999;
 }
 
 /// Shadows are reserved for elements that float or move.
 abstract final class AppElevation {
   static const floating = [
-    BoxShadow(color: Color(0x14174B3B), blurRadius: 24, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x0D174B3B), blurRadius: 4, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x18174B3B), blurRadius: 26, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x0D174B3B), blurRadius: 6, offset: Offset(0, 2)),
   ];
 }
 

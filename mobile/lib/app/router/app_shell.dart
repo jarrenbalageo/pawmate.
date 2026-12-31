@@ -53,38 +53,64 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = context.select((InboxCubit c) => c.state.totalUnread);
+    final narrow = MediaQuery.sizeOf(context).width < 360 || context.largeText;
     Widget icon(AppTab tab, IconData data) => tab == AppTab.messages
         ? UnreadBadge(unread, child: Icon(data))
         : Icon(data);
     return Scaffold(
       body: shell,
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppRadius.card),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            narrow ? AppSpacing.xs : AppSpacing.page,
+            AppSpacing.xs,
+            narrow ? AppSpacing.xs : AppSpacing.page,
+            AppSpacing.smd,
           ),
-          boxShadow: AppElevation.floating,
-        ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppRadius.card),
-          ),
-          child: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            animationDuration: context.motion(AppMotion.standard),
-            onDestinationSelected: (index) => shell.goBranch(
-              index,
-              initialLocation: index == shell.currentIndex,
-            ),
-            destinations: [
-              for (final tab in AppTab.values)
-                NavigationDestination(
-                  icon: icon(tab, tab.icon),
-                  selectedIcon: icon(tab, tab.selectedIcon),
-                  label: tab.label,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.primaryDark,
+                  borderRadius: BorderRadius.circular(AppRadius.deck),
+                  boxShadow: AppElevation.floating,
                 ),
-            ],
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.deck),
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    removeBottom: true,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: narrow ? 2 : AppSpacing.sm,
+                      ),
+                      child: NavigationBar(
+                        selectedIndex: shell.currentIndex,
+                        animationDuration: context.motion(AppMotion.standard),
+                        onDestinationSelected: (index) => shell.goBranch(
+                          index,
+                          initialLocation: index == shell.currentIndex,
+                        ),
+                        destinations: [
+                          for (final tab in AppTab.values)
+                            NavigationDestination(
+                              icon: icon(tab, tab.icon),
+                              selectedIcon: icon(tab, tab.selectedIcon),
+                              label: tab.label,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

@@ -180,7 +180,7 @@ class _MatchTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
               child: AspectRatio(
                 aspectRatio: context.largeText ? 16 / 9 : 1,
                 child: Stack(

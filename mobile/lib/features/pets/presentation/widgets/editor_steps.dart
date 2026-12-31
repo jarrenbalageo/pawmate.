@@ -103,7 +103,7 @@ class _PhotoTile extends StatelessWidget {
     child: Column(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.button),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           child: SizedBox.square(
             dimension: 104,
             child: Stack(

@@ -1,9 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
+import '../accessibility/reduced_motion.dart';
 import 'fade_slide_in.dart';
 
 enum AppButtonVariant { primary, secondary, text }
+
+/// Circular badge that sits inside pill primary CTAs and stat cards.
+class PillIconBadge extends StatelessWidget {
+  const PillIconBadge(
+    this.icon, {
+    super.key,
+    this.background = AppColors.surface,
+    this.foreground = AppColors.primaryDark,
+    this.size = 32,
+  });
+
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+    child: Icon(icon, size: size * 0.56, color: foreground),
+  );
+}
 
 class AppButton extends StatelessWidget {
   const AppButton({
@@ -27,6 +53,11 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final action = isLoading ? null : onPressed;
     final text = Text(label, textAlign: TextAlign.center);
+    final useBadge =
+        icon != null &&
+        variant == AppButtonVariant.primary &&
+        action != null &&
+        !context.largeText;
     final child = isLoading
         ? Semantics(
             label: '$label, in progress',
@@ -47,15 +78,23 @@ class AppButton extends StatelessWidget {
         ? text
         : Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.sm,
+            spacing: useBadge ? AppSpacing.smd : AppSpacing.sm,
             children: [
-              Icon(icon, size: 20),
+              useBadge ? PillIconBadge(icon!) : Icon(icon, size: 20),
               Flexible(child: text),
             ],
           );
 
     final button = switch (variant) {
-      AppButtonVariant.primary => FilledButton(onPressed: action, child: child),
+      AppButtonVariant.primary => FilledButton(
+        style: useBadge
+            ? FilledButton.styleFrom(
+                padding: const EdgeInsets.fromLTRB(10, 8, AppSpacing.lg, 8),
+              )
+            : null,
+        onPressed: action,
+        child: child,
+      ),
       AppButtonVariant.secondary => OutlinedButton(
         onPressed: action,
         child: child,

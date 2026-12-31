@@ -134,7 +134,7 @@ class TabHeader extends StatelessWidget implements PreferredSizeWidget {
   );
 }
 
-/// One-of-many selector with a sliding highlight.
+/// One-of-many pill selector matching the floating pill chip language.
 class AppSegmented<T> extends StatelessWidget {
   const AppSegmented({
     super.key,
@@ -152,34 +152,43 @@ class AppSegmented<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final Color color, onColor;
 
-  Widget _segment(BuildContext context, T o, {required bool filled}) {
+  Widget _pill(BuildContext context, T o) {
     final on = o == value;
-    final radius = BorderRadius.circular(AppRadius.input);
+    final radius = BorderRadius.circular(AppRadius.pill);
     return Semantics(
       button: true,
       selected: on,
       inMutuallyExclusiveGroup: true,
-      child: Material(
-        color: on && filled ? color : Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(
+      child: AnimatedContainer(
+        duration: context.motion(AppMotion.fast),
+        decoration: BoxDecoration(
+          color: on ? color : AppColors.surface,
           borderRadius: radius,
-          onTap: () => onChanged(o),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTouchTarget,
-              minWidth: AppSpacing.minTouchTarget,
-            ),
-            child: Center(
-              widthFactor: 1,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => onChanged(o),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.minTouchTarget,
+                minWidth: AppSpacing.minTouchTarget,
+              ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: AnimatedDefaultTextStyle(
-                  duration: context.motion(AppMotion.fast),
-                  style: AppTypography.label.copyWith(
-                    color: on ? onColor : AppColors.textPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: AnimatedDefaultTextStyle(
+                    duration: context.motion(AppMotion.fast),
+                    style: AppTypography.label.copyWith(
+                      color: on ? onColor : AppColors.textPrimary,
+                    ),
+                    child: Text(labelOf(o), maxLines: 1),
                   ),
-                  child: Text(labelOf(o), maxLines: 1),
                 ),
               ),
             ),
@@ -190,59 +199,11 @@ class AppSegmented<T> extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final i = options.indexOf(value);
-    final n = options.length;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(AppRadius.button),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xs),
-        child: context.largeText
-            ? SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final o in options) _segment(context, o, filled: true),
-                  ],
-                ),
-              )
-            : Stack(
-                children: [
-                  Positioned.fill(
-                    child: AnimatedAlign(
-                      duration: context.motion(AppMotion.standard),
-                      curve: AppMotion.enter,
-                      alignment: AlignmentDirectional(
-                        n < 2 ? 0 : -1 + 2 * i / (n - 1),
-                        0,
-                      ),
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / n,
-                        heightFactor: 1,
-                        child: AnimatedContainer(
-                          duration: context.motion(AppMotion.standard),
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.input,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      for (final o in options)
-                        Expanded(child: _segment(context, o, filled: false)),
-                    ],
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      spacing: AppSpacing.sm,
+      children: [for (final o in options) _pill(context, o)],
+    ),
+  );
 }

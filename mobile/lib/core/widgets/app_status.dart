@@ -126,7 +126,7 @@ class AppBanner extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: tone.background,
-          borderRadius: BorderRadius.circular(AppRadius.button),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -154,7 +154,7 @@ class AppBanner extends StatelessWidget {
   }
 }
 
-/// Icon on a soft rounded tile, used to lead list rows.
+/// Icon on a soft circular badge, used to lead list rows.
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, {super.key, this.tone = AppTone.brand});
   final IconData icon;
@@ -166,7 +166,7 @@ class IconTile extends StatelessWidget {
     height: 40,
     decoration: BoxDecoration(
       color: tone.background,
-      borderRadius: BorderRadius.circular(AppRadius.input),
+      shape: BoxShape.circle,
     ),
     child: Icon(icon, size: 20, color: tone.foreground),
   );

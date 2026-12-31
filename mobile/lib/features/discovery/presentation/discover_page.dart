@@ -80,23 +80,21 @@ class _DiscoverPageState extends State<DiscoverPage> {
         return Scaffold(
           appBar: TabHeader(
             'Discover',
-            leading: switch ((state.pet, pets)) {
-              (final pet?, PetsState(loadFailure: null, pets: final all?)) =>
-                _PetSwitcher(
-                  pet: pet,
-                  options: all.where((p) => p.activeModes.isNotEmpty).toList(),
-                  onSelected: _cubit.selectPet,
-                ),
-              _ => null,
-            },
             actions: [
+              if (state.pet case final pet?)
+                if (pets case PetsState(loadFailure: null, pets: final all?))
+                  _PetSwitcher(
+                    pet: pet,
+                    options: all.where((p) => p.activeModes.isNotEmpty).toList(),
+                    onSelected: _cubit.selectPet,
+                  ),
               if (state.catalog != null && state.candidates != null)
                 Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.sm),
+                  padding: const EdgeInsets.only(left: AppSpacing.xs),
                   child: IconButton.filledTonal(
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.surface,
-                      side: const BorderSide(color: AppColors.hairline),
+                      foregroundColor: AppColors.primaryDark,
                     ),
                     tooltip: count == 0 ? 'Filters' : 'Filters, $count on',
                     onPressed: state.busy ? null : () => _openFilters(state),
@@ -144,23 +142,18 @@ class _DiscoverPageState extends State<DiscoverPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.2,
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.page,
+                vertical: AppSpacing.xs,
               ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.page,
-                  vertical: AppSpacing.xs,
-                ),
-                child: AppSegmented<PetMode>(
-                  options: pet.activeModes.toList(),
-                  value: mode,
-                  labelOf: (m) => m.label,
-                  color: mode.style.solid,
-                  onColor: mode.style.onSolid,
-                  onChanged: _cubit.selectMode,
-                ),
+              child: AppSegmented<PetMode>(
+                options: pet.activeModes.toList(),
+                value: mode,
+                labelOf: (m) => m.label,
+                color: AppColors.primaryDark,
+                onColor: AppColors.surface,
+                onChanged: _cubit.selectMode,
               ),
             ),
             // At large text sizes the deck needs the room; Filters has the same action.
@@ -218,7 +211,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.smd,
         children: [
-          if (!_largeText)
+          if (!_largeText && mode == PetMode.breeding)
             Semantics(
               liveRegion: true,
               container: true,
@@ -227,16 +220,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 child: Row(
                   spacing: AppSpacing.sm,
                   children: [
-                    Icon(mode.icon, size: 18, color: mode.style.ink),
+                    Icon(mode.icon, size: 16, color: mode.style.ink),
                     Expanded(
                       child: Text(
-                        switch (mode) {
-                          PetMode.breeding => 'Results compare profiles only. Consult a veterinarian before breeding.',
-                          PetMode.playdate =>
-                            'Meet somewhere public and supervise play.',
-                          PetMode.companion =>
-                            'Arrange a gradual, supervised introduction.',
-                        },
+                        'Profile comparison only. Consult a veterinarian before breeding.',
                         style: AppTypography.caption.copyWith(
                           color: mode.style.ink,
                         ),
@@ -332,48 +319,63 @@ class _PetSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: AppSpacing.smd,
-      children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 40,
-            height: 40,
-            padding: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: ClipOval(
-              child: PrivateImage(
-                path: pet.photos.firstOrNull?.thumbnailUrl,
-                label: '',
-                fallback: Icons.pets_outlined,
+    final compact = context.largeText || MediaQuery.sizeOf(context).width < 360;
+    final pill = Container(
+      constraints: const BoxConstraints(
+        minHeight: AppSpacing.minTouchTarget,
+        minWidth: AppSpacing.minTouchTarget,
+      ),
+      padding: EdgeInsets.fromLTRB(
+        6,
+        6,
+        compact ? 8 : (options.length > 1 ? 10 : 14),
+        6,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.sm,
+        children: [
+          ExcludeSemantics(
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: ClipOval(
+                child: PrivateImage(
+                  path: pet.photos.firstOrNull?.thumbnailUrl,
+                  label: '',
+                  fallback: Icons.pets_outlined,
+                ),
               ),
             ),
           ),
-        ),
-        Flexible(
-          child: Text.rich(
-            TextSpan(
-              text: 'For ',
-              style: AppTypography.h2.copyWith(color: AppColors.textSecondary),
-              children: [
-                TextSpan(
-                  text: pet.name,
-                  style: AppTypography.h2.copyWith(fontWeight: FontWeight.w700),
+          if (!compact)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 100),
+              child: Text(
+                pet.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.label.copyWith(
+                  color: AppColors.primaryDark,
                 ),
-              ],
+              ),
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        if (options.length > 1) const Icon(Icons.expand_more_rounded),
-      ],
+          if (options.length > 1)
+            const Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: AppColors.primaryDark,
+            ),
+        ],
+      ),
     );
-    if (options.length < 2) return label;
+    if (options.length < 2) {
+      return Semantics(label: 'For ${pet.name}', child: pill);
+    }
     return PopupMenuButton<Pet>(
       tooltip: 'Switch pet',
       initialValue: pet,
@@ -383,13 +385,7 @@ class _PetSwitcher extends StatelessWidget {
       itemBuilder: (_) => [
         for (final p in options) PopupMenuItem(value: p, child: Text(p.name)),
       ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: AppSpacing.minTouchTarget,
-          minWidth: AppSpacing.minTouchTarget,
-        ),
-        child: label,
-      ),
+      child: pill,
     );
   }
 }

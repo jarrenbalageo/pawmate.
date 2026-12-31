@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/accessibility/reduced_motion.dart';
 import '../../../../core/media/private_image.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_status.dart';
 import '../../../../core/widgets/app_surfaces.dart';
 import '../../../../core/widgets/form_parts.dart';
@@ -264,7 +266,7 @@ class _PetGalleryState extends State<PetGallery> {
     final photos = widget.photos;
     final name = widget.name;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.card),
+      borderRadius: BorderRadius.circular(AppRadius.deck),
       child: AspectRatio(
         aspectRatio: 1,
         child: photos.isEmpty
@@ -322,6 +324,119 @@ class _PetGalleryState extends State<PetGallery> {
       ),
     );
   }
+}
+
+/// Two-column deep-tinted stat cards with circular white icon badges.
+class PetStatPair extends StatelessWidget {
+  const PetStatPair({
+    super.key,
+    required this.left,
+    required this.right,
+  });
+
+  final ({IconData icon, String label, String value}) left;
+  final ({IconData icon, String label, String value}) right;
+
+  Widget _tile(({IconData icon, String label, String value}) stat) => AppCard(
+    color: AppColors.surfaceDeep,
+    padding: const EdgeInsets.all(AppSpacing.md),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.smd,
+      children: [
+        Row(
+          spacing: AppSpacing.sm,
+          children: [
+            PillIconBadge(stat.icon, size: 36),
+            Expanded(
+              child: Text(
+                stat.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.primaryTint,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        Text(
+          stat.value,
+          style: AppTypography.h2.copyWith(
+            color: AppColors.surface,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.largeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.smd,
+        children: [_tile(left), _tile(right)],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.smd,
+        children: [
+          Expanded(child: _tile(left)),
+          Expanded(child: _tile(right)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Deep-tinted rounded bio card matching the pet detail layout.
+class PetAboutCard extends StatelessWidget {
+  const PetAboutCard({
+    super.key,
+    required this.bio,
+    this.subtitle,
+  });
+
+  final String bio;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    color: AppColors.surfaceDeep,
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'About',
+            style: AppTypography.h3.copyWith(color: AppColors.surface),
+          ),
+        ),
+        Text(
+          bio,
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.surface,
+            height: 1.5,
+          ),
+        ),
+        if (subtitle != null && subtitle!.isNotEmpty)
+          Text(
+            subtitle!,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.primaryTint,
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 enum _Step { done, current, todo, stopped }

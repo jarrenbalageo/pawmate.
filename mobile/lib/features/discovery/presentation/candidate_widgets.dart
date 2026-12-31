@@ -5,6 +5,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/accessibility/reduced_motion.dart';
 import '../../../core/media/private_image.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/fade_slide_in.dart';
 import '../../matches/domain/pet_match.dart';
@@ -85,7 +86,7 @@ class CandidateCard extends StatelessWidget {
       ],
       PetMode.companion => c.temperament.map(petLabel).toList(),
     };
-    final radius = BorderRadius.circular(AppRadius.card);
+    final radius = BorderRadius.circular(AppRadius.deck);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -93,7 +94,7 @@ class CandidateCard extends StatelessWidget {
         boxShadow: AppElevation.floating,
       ),
       child: Material(
-        color: calm ? AppColors.surface : style.surface,
+        color: AppColors.surface,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
@@ -115,15 +116,15 @@ class CandidateCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: overlay ? AppColors.surface : style.tint,
+                    color: overlay ? AppColors.surface : style.surface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.keyboard_arrow_up_rounded,
-                    color: overlay ? AppColors.primaryDark : style.ink,
+                    color: AppColors.primaryDark,
                     semanticLabel: 'View details',
                   ),
                 ),
@@ -154,17 +155,13 @@ class CandidateCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: mode == PetMode.playdate
-                        ? photo
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.button,
-                              ),
-                              child: photo,
-                            ),
-                          ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        child: photo,
+                      ),
+                    ),
                   ),
                   ConstrainedBox(
                     constraints: BoxConstraints(
@@ -259,7 +256,7 @@ class _ModeTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppColors.surface,
+      color: mode.style.surface,
       borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: Padding(
@@ -301,9 +298,9 @@ class SwipeButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = mode.style;
     final pass = (-progress).clamp(0.0, 1.0);
     final like = progress.clamp(0.0, 1.0);
+    final compact = context.largeText;
 
     Widget button(
       SwipeAction action,
@@ -312,8 +309,9 @@ class SwipeButtons extends StatelessWidget {
       Color bg,
       Color fg,
       double active,
-      int flex,
-    ) => Expanded(
+      int flex, {
+      Color? badgeFg,
+    }) => Expanded(
       flex: flex,
       child: Transform.scale(
         scale: context.reduceMotion ? 1 : 1 + active * 0.05,
@@ -323,16 +321,32 @@ class SwipeButtons extends StatelessWidget {
             button: true,
             excludeSemantics: true,
             onTap: () => onAction(action),
-            child: FilledButton.icon(
+            child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: bg,
                 foregroundColor: fg,
                 minimumSize: const Size(0, 56),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                padding: EdgeInsets.symmetric(
+                  horizontal: badgeFg != null && !compact ? 10 : AppSpacing.sm,
+                ),
               ),
               onPressed: () => onAction(action),
-              icon: Icon(icon),
-              label: Text(label),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.sm,
+                children: [
+                  if (badgeFg != null && !compact)
+                    PillIconBadge(
+                      icon,
+                      background: AppColors.surface,
+                      foreground: badgeFg,
+                      size: 36,
+                    )
+                  else
+                    Icon(icon, size: 20),
+                  Flexible(child: Text(label, maxLines: 1)),
+                ],
+              ),
             ),
           ),
         ),
@@ -340,6 +354,9 @@ class SwipeButtons extends StatelessWidget {
     );
 
     final passing = pass > 0.5;
+    final likeIcon = mode == PetMode.breeding
+        ? Icons.check_rounded
+        : Icons.pets_rounded;
     return Row(
       spacing: AppSpacing.smd,
       children: [
@@ -347,7 +364,7 @@ class SwipeButtons extends StatelessWidget {
           SwipeAction.pass,
           'Pass',
           Icons.close_rounded,
-          passing ? AppColors.textPrimary : AppColors.surfaceMuted,
+          passing ? AppColors.textPrimary : AppColors.surface,
           passing ? AppColors.surface : AppColors.textPrimary,
           pass,
           2,
@@ -355,11 +372,14 @@ class SwipeButtons extends StatelessWidget {
         button(
           SwipeAction.like,
           'Like',
-          mode == PetMode.breeding ? Icons.check_rounded : Icons.pets_rounded,
-          style.like,
-          style.onLike,
+          likeIcon,
+          AppColors.primaryDark,
+          AppColors.surface,
           like,
           3,
+          badgeFg: mode == PetMode.breeding
+              ? AppColors.primaryDark
+              : AppColors.accentInk,
         ),
       ],
     );

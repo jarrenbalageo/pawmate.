@@ -168,7 +168,7 @@ class _SwipeDeckState extends State<SwipeDeck>
     final progress = (_at.dx / _threshold).clamp(-1.0, 1.0);
 
     return Column(
-      spacing: AppSpacing.lg,
+      spacing: AppSpacing.md,
       children: [
         Expanded(
           child: LayoutBuilder(
@@ -178,6 +178,7 @@ class _SwipeDeckState extends State<SwipeDeck>
                 0.0,
                 1.0,
               );
+              final tilt = context.reduceMotion ? 0.0 : 0.055 * (1 - reveal);
               return Stack(
                 fit: StackFit.expand,
                 clipBehavior: Clip.none,
@@ -186,17 +187,20 @@ class _SwipeDeckState extends State<SwipeDeck>
                     ExcludeSemantics(
                       child: IgnorePointer(
                         child: Transform.translate(
-                          offset: Offset(0, 12 * (1 - reveal)),
-                          child: Transform.scale(
-                            scale: 0.94 + 0.06 * reveal,
-                            alignment: Alignment.bottomCenter,
-                            child: Opacity(
-                              opacity: 0.7 + 0.3 * reveal,
-                              child: CandidateCard(
-                                key: ValueKey(next.id),
-                                candidate: next,
-                                mode: widget.mode,
-                                onTap: () {},
+                          offset: Offset(10 * (1 - reveal), 8 * (1 - reveal)),
+                          child: Transform.rotate(
+                            angle: tilt,
+                            child: Transform.scale(
+                              scale: 0.93 + 0.07 * reveal,
+                              alignment: Alignment.bottomCenter,
+                              child: Opacity(
+                                opacity: 0.78 + 0.22 * reveal,
+                                child: CandidateCard(
+                                  key: ValueKey(next.id),
+                                  candidate: next,
+                                  mode: widget.mode,
+                                  onTap: () {},
+                                ),
                               ),
                             ),
                           ),

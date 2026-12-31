@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/media/private_image.dart';
@@ -110,7 +111,7 @@ class _PetCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.button),
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
                       child: PrivateImage(
@@ -172,8 +173,9 @@ class _PetCard extends StatelessWidget {
                     children: [
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.primarySoft,
                           minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                         ),
                         onPressed: () =>
                             context.push(AppRoutes.editPet(pet.id)),
@@ -182,8 +184,9 @@ class _PetCard extends StatelessWidget {
                       ),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.primarySoft,
                           minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                         ),
                         onPressed: () => context.push(
                           AppRoutes.editPet(pet.id, step: 'review'),
