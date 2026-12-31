@@ -19,6 +19,8 @@ import '../../messaging/presentation/inbox_cubit.dart';
 import '../../messaging/presentation/messaging_widgets.dart';
 import '../../pets/domain/pet.dart';
 import '../../pets/presentation/pet_labels.dart';
+import '../../safety/domain/safety.dart';
+import '../../safety/presentation/safety_actions.dart';
 import '../domain/pet_match.dart';
 import 'matches_cubit.dart';
 
@@ -243,15 +245,30 @@ class UnmatchMenu extends StatelessWidget {
   final String returnTo;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<void>(
-    tooltip: 'More options',
-    itemBuilder: (_) => [
+  Widget build(BuildContext context) => SafetyMenu(
+    subject: (type: SubjectType.match, id: match.id),
+    ownerName: match.candidate.ownerName,
+    onBlocked: leaveAfterBlock(context, match.id, returnTo),
+    extra: [
       PopupMenuItem(
         onTap: () => _unmatch(context),
         child: const Text('Unmatch'),
       ),
     ],
   );
+
+  static VoidCallback leaveAfterBlock(
+    BuildContext context,
+    String matchId,
+    String returnTo,
+  ) {
+    final inbox = context.read<InboxCubit>();
+    final router = GoRouter.of(context);
+    return () {
+      inbox.removed(matchId);
+      router.go(returnTo);
+    };
+  }
 
   Future<void> _unmatch(BuildContext context) async {
     final m = match;

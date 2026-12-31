@@ -35,4 +35,8 @@ abstract interface class AuthRepository {
   Future<Result<AuthUser>> acceptConsents(List<PendingConsent> consents);
 
   Future<Result<AuthUser>> withdrawConsent(String type);
+
+  Future<Result<void>> exportData();
+
+  Future<Result<void>> deleteAccount(String password);
 }

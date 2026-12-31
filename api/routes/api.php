@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\ConversationController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PetController;
 use App\Http\Controllers\Api\PetDetailsController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\SafetyController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
@@ -33,6 +35,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
 
     Route::middleware(['auth:sanctum', 'account'])->group(function () {
         Route::get('me', [ProfileController::class, 'show']);
+        // Available before consent, so declining new policies never traps an account.
+        Route::delete('me', [AccountController::class, 'destroy'])->middleware('throttle:auth');
+        Route::post('me/export', [AccountController::class, 'export'])->middleware(['account:verified', 'throttle:codes']);
 
         Route::middleware('account:verified')->controller(ConsentController::class)->group(function () {
             Route::get('consents', 'index');
@@ -96,6 +101,13 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 Route::post('notifications/read', 'read');
                 Route::post('device-tokens', 'storeDevice');
                 Route::delete('device-tokens', 'destroyDevice');
+            });
+
+            Route::controller(SafetyController::class)->group(function () {
+                Route::post('reports', 'report')->middleware('throttle:reports');
+                Route::get('blocks', 'blocks');
+                Route::post('blocks', 'block');
+                Route::delete('blocks/{block}', 'unblock')->whereUuid('block');
             });
 
             Route::controller(DiscoveryController::class)->group(function () {

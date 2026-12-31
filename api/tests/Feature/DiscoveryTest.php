@@ -6,11 +6,13 @@ use App\Models\Message;
 use App\Models\Pet;
 use App\Models\User;
 use App\Models\Verification;
+use App\Notifications\DataExport;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -450,6 +452,105 @@ class DiscoveryTest extends TestCase
         $record = $pet->healthRecords()->create(['record_type' => 'other', 'name' => 'X']);
         $this->upload($record->id)->assertCreated();
         $this->deleteJson(self::API."/pets/{$pet->id}/health-records/{$record->id}")->assertOk();
+        $this->assertSame([], Storage::disk('local')->allFiles('health'));
+    }
+
+    private function reportOn(string $type, string $id, array $extra = [])
+    {
+        return $this->postJson(self::API.'/reports', $extra + ['subject_type' => $type, 'subject_id' => $id, 'reason' => 'scam']);
+    }
+
+    public function test_blocking_hides_both_sides_and_ends_matches(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $sibling = $this->pet('C', owner: $a->owner);
+        $this->postJson(self::API.'/blocks', ['subject_type' => 'pet', 'subject_id' => $b->id])->assertNotFound();
+
+        $block = $this->postJson(self::API.'/blocks', ['subject_type' => 'match', 'subject_id' => $id])->assertCreated()->json('data.id');
+        $this->postJson(self::API.'/blocks', ['subject_type' => 'match', 'subject_id' => $id])->assertOk();
+        $this->getJson(self::API.'/blocks')->assertJsonCount(1, 'data')->assertJsonPath('data.0.display_name', 'Sam');
+        $this->assertSame([], $this->names($b));
+        $this->assertDatabaseHas('matches', ['id' => $id, 'end_reason' => 'blocked']);
+
+        Sanctum::actingAs($a->owner);
+        $this->assertSame([], $this->names($sibling));
+        $this->say($a, $id)->assertNotFound();
+        $this->deleteJson(self::API."/blocks/{$block}")->assertNotFound();
+
+        Sanctum::actingAs($b->owner);
+        $this->deleteJson(self::API."/blocks/{$block}")->assertNoContent();
+        $this->assertSame(['C'], $this->names($b));
+        $this->getJson(self::API."/matches/{$id}")->assertNotFound();
+    }
+
+    public function test_reports_and_moderation(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $message = $this->say($a, $id, 'Send money')->json('data.id');
+        $this->reportOn('message', $message)->assertNotFound();
+        $this->mine();
+        $this->reportOn('message', $message)->assertNotFound();
+        $this->reportOn('match', $id)->assertNotFound();
+
+        Sanctum::actingAs($b->owner);
+        $this->reportOn('pet', $a->id)->assertCreated();
+        $this->reportOn('pet', $a->id)->assertOk();
+        $report = $this->reportOn('message', $message, ['reason' => 'animal_abuse', 'block' => true])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('reports', ['id' => $report, 'priority' => 'urgent']);
+        $this->assertDatabaseHas('blocks', ['blocker_id' => $b->owner_id, 'blocked_id' => $a->owner_id]);
+        $this->artisan('reports:review')->expectsOutputToContain('Send money')->assertSuccessful();
+
+        $moderator = User::factory()->create();
+        $act = fn (string $action, ?string $r = null) => $this->artisan('reports:review', [
+            'id' => $r ?? $report, 'action' => $action, '--moderator' => $moderator->email, '--reason' => 'Reviewed.',
+        ]);
+        $act('ban_account')->assertFailed();
+        $moderator->forceFill(['role' => 'moderator'])->save();
+
+        $act('suspend_pet')->assertSuccessful();
+        $this->assertSame('suspended', $a->fresh()->profile_status);
+        $act('dismiss')->assertFailed();
+        $act('restore')->assertSuccessful();
+        $this->assertSame('paused', $a->fresh()->profile_status);
+
+        $a->owner->createToken('t');
+        $other = DB::table('reports')->where('subject_type', 'pet')->value('id');
+        $act('ban_account', $other)->assertSuccessful();
+        $this->assertSame('banned', $a->owner->fresh()->status);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertDatabaseCount('moderation_actions', 3);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.ban_account', 'actor_id' => $moderator->id]);
+    }
+
+    public function test_account_export_and_deletion(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $this->say($a, $id, 'From A');
+        $this->say($b, $id, 'From B');
+        $this->reportOn('match', $id)->assertCreated();
+        $b->setDiscoveryLocation(16.4, 120.6);
+        $record = $b->healthRecords()->create(['record_type' => 'other', 'name' => 'X']);
+        $this->upload($record->id)->assertCreated();
+        $b->owner->createToken('t');
+
+        Notification::fake();
+        $this->postJson(self::API.'/me/export')->assertNoContent();
+        Notification::assertSentTo($b->owner, DataExport::class, function (DataExport $n) use ($b) {
+            $json = $n->toMail($b->owner)->rawAttachments[0]['data'];
+
+            return str_contains($json, 'From B') && ! str_contains($json, 'From A')
+                && $n->data['pets'][0]['approximate_location']['latitude'] == 16.4;
+        });
+
+        $this->deleteJson(self::API.'/me', ['password' => 'wrong'])->assertUnprocessable()->assertJsonPath('error.code', 'incorrect_password');
+        $this->deleteJson(self::API.'/me', ['password' => 'password'])->assertNoContent();
+
+        $this->assertNull(User::find($b->owner_id));
+        $this->assertNotNull($a->fresh());
+        foreach (['matches', 'messages', 'notifications', 'personal_access_tokens', 'health_records'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->assertDatabaseHas('reports', ['reporter_id' => null]);
         $this->assertSame([], Storage::disk('local')->allFiles('health'));
     }
 

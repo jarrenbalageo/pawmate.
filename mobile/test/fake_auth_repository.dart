@@ -91,6 +91,16 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<AuthUser>> verifyEmail({required String code}) =>
       _set(user!.copyWith(emailVerified: true));
 
+  var exports = 0;
+  @override
+  Future<Result<void>> exportData() => _result(() => exports++);
+
+  @override
+  Future<Result<void>> deleteAccount(String password) => _result(() {
+    user = null;
+    _changes.add(null);
+  });
+
   @override
   Future<Result<void>> resendVerification() => _result(() {});
 

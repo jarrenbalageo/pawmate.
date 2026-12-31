@@ -20,6 +20,8 @@ For sample pets around Baguio, run `php artisan db:seed --class=DemoSeeder` and 
 
 To review health records, run `php artisan verification:review` for open requests, then `php artisan verification:review <id> verified --reviewer=reviewer@example.com --reason="Matches the record." --expires=2027-12-31`. Other decisions are `rejected` and `revoked`.
 
+To moderate reports, run `php artisan reports:review`, then `php artisan reports:review <id> suspend_pet --moderator=moderator@example.com --reason="Misleading profile."`. Other actions are `dismiss`, `suspend_account`, `ban_account`, and `restore`, which undoes that report's action.
+
 Locally, verification and reset codes are written to `api/storage/logs/laravel.log`.
 
 ## Mobile

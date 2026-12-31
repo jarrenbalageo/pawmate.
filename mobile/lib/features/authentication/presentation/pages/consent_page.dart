@@ -13,6 +13,7 @@ import '../../../onboarding/presentation/pages/policy_page.dart';
 import '../../domain/entities/auth_user.dart';
 import '../bloc/auth_form_cubit.dart';
 import '../bloc/auth_form_state.dart';
+import '../widgets/account_controls.dart';
 import '../widgets/auth_feedback.dart';
 import '../widgets/logout_button.dart';
 
@@ -47,6 +48,7 @@ class _ConsentPageState extends State<ConsentPage> {
                 : null,
           ),
           const LogoutButton(),
+          const DeleteAccountButton(),
         ],
         children: [
           Text(
