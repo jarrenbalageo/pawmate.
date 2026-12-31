@@ -7,9 +7,11 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Pet;
 use App\Models\PetMatch;
+use App\Models\PetPhoto;
 use App\Models\Report;
 use App\Models\User;
 use App\Support\ApiException;
+use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -93,11 +95,7 @@ class SafetyService
         $petId = $report->evidence['pet_id'] ?? null;
         $owner = User::find($ownerId);
 
-        if (! in_array($moderator->role, ['moderator', 'admin'], true) || ! $moderator->isActive()
-            || in_array($moderator->id, [$ownerId, $report->reporter_id], true)
-            || ($owner && $owner->role !== 'owner' && $moderator->role !== 'admin')) {
-            throw new ApiException(403, 'forbidden', 'That user can’t moderate this report.');
-        }
+        $this->authorize($moderator, $ownerId, $owner, $report->reporter_id);
         if (trim($reason) === '' || ! in_array($action, self::ACTIONS, true)) {
             throw new ApiException(422, 'validation_failed', 'A valid action and a reason are required.');
         }
@@ -132,16 +130,108 @@ class SafetyService
                     'assigned_to' => $moderator->id, 'resolved_at' => now(),
                 ]);
             }
-            $subject = ['subject_type' => $type, 'subject_id' => $id, 'reason' => $reason];
-            DB::table('moderation_actions')->insert($subject + [
-                'id' => (string) Str::uuid7(), 'report_id' => $report->id, 'moderator_id' => $moderator->id,
-                'action' => $action, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            DB::table('audit_logs')->insert($subject + [
-                'actor_id' => $moderator->id, 'action' => "moderation.{$action}",
-                'metadata' => json_encode(['report_id' => $report->id]),
-            ]);
+            $this->record($moderator, $type, $id, $action, $reason, $report->id);
         });
+    }
+
+    /** Moderates an account, pet, or photo directly, outside any report. */
+    public function act(User $moderator, User|Pet|PetPhoto $subject, string $action, string $reason): void
+    {
+        [$type, $owner] = match (true) {
+            $subject instanceof User => ['user', $subject],
+            $subject instanceof Pet => ['pet', $subject->owner],
+            default => ['pet_photo', $subject->pet->owner],
+        };
+        $this->authorize($moderator, $owner->id, $owner);
+
+        DB::transaction(function () use ($moderator, $subject, $action, $reason, $type) {
+            $subject = $subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+            $allowed = match (true) {
+                $subject instanceof User => self::accountActions($subject),
+                $subject instanceof Pet => self::petActions($subject),
+                default => self::photoActions($subject),
+            };
+            if (! in_array($action, $allowed, true)) {
+                throw new ApiException(409, 'action_unavailable', 'That action is no longer available.');
+            }
+
+            match ($action) {
+                'suspend_account' => $this->restrict($subject, 'suspended'),
+                'ban_account' => $this->restrict($subject, 'banned'),
+                'suspend_pet' => $subject->forceFill(['profile_status' => 'suspended'])->save(),
+                'restore' => $subject instanceof Pet
+                    ? $subject->forceFill(['profile_status' => 'paused'])->save()
+                    : $subject->forceFill(['status' => 'active'])->save(),
+                default => $subject->forceFill(['moderation_status' => $action === 'approve_photo' ? 'approved' : 'rejected'])->save(),
+            };
+            if ($subject instanceof PetPhoto) {
+                $subject->pet->enforceCompleteness();
+            }
+            $this->record($moderator, $type, $subject->id, $action, $reason);
+        });
+    }
+
+    public static function accountActions(User $user): array
+    {
+        return match ($user->status) {
+            'active' => ['suspend_account', 'ban_account'],
+            'suspended' => ['restore', 'ban_account'],
+            default => ['restore'],
+        };
+    }
+
+    public static function petActions(Pet $pet): array
+    {
+        return [$pet->profile_status === 'suspended' ? 'restore' : 'suspend_pet'];
+    }
+
+    public static function photoActions(PetPhoto $photo): array
+    {
+        return match ($photo->moderation_status) {
+            'approved' => ['reject_photo'],
+            'rejected' => ['approve_photo'],
+            default => ['approve_photo', 'reject_photo'],
+        };
+    }
+
+    public function reportActions(Report $report): array
+    {
+        $owner = User::find($report->evidence['owner_id'] ?? null);
+        $pet = Pet::find($report->evidence['pet_id'] ?? null);
+        if (in_array($report->status, Report::OPEN, true)) {
+            return array_values(array_filter([
+                'dismiss',
+                $pet && $pet->profile_status !== 'suspended' ? 'suspend_pet' : null,
+                ...($owner ? array_diff(self::accountActions($owner), ['restore']) : []),
+            ]));
+        }
+        $last = DB::table('moderation_actions')->where('report_id', $report->id)->orderByDesc('id')->first();
+        $open = match ($last?->action) {
+            'suspend_pet' => $pet?->profile_status === 'suspended',
+            'suspend_account', 'ban_account' => $owner && ! $owner->isActive(),
+            default => false,
+        };
+
+        return $open ? ['restore'] : [];
+    }
+
+    private function authorize(User $moderator, ?string $ownerId, ?User $owner, ?string $reporterId = null): void
+    {
+        if (! in_array('moderate', $moderator->permissions(), true) || ! $moderator->isActive()
+            || in_array($moderator->id, [$ownerId, $reporterId], true)
+            || ($owner && $owner->role !== 'owner' && $moderator->role !== 'admin')) {
+            throw new ApiException(403, 'forbidden', 'That user can’t moderate this.');
+        }
+    }
+
+    private function record(User $moderator, string $type, string $id, string $action, string $reason, ?string $reportId = null): void
+    {
+        DB::table('moderation_actions')->insert([
+            'id' => (string) Str::uuid7(), 'report_id' => $reportId, 'moderator_id' => $moderator->id,
+            'subject_type' => $type, 'subject_id' => $id, 'action' => $action, 'reason' => $reason,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Audit::log($moderator->id, "moderation.{$action}", $type, $id, $reason, $reportId ? ['report_id' => $reportId] : []);
     }
 
     private function restrict(User $owner, string $status): void

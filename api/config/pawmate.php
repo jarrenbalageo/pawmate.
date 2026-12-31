@@ -16,7 +16,7 @@ return [
     'photos' => [
         'disk' => env('PHOTO_DISK', 'local'),
         'max_kb' => 5120,
-        // Honored only when APP_ENV=local. Remove once moderation exists.
+        // Honored only when APP_ENV=local. Set to false to try the admin photo queue.
         'auto_approve' => env('PHOTO_AUTO_APPROVE', true),
     ],
 

@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\Admin\AdminController;
+use App\Http\Controllers\Api\Admin\ModerationController;
+use App\Http\Controllers\Api\Admin\VerificationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\ConversationController;
@@ -29,6 +32,41 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::middleware(['account', 'throttle:auth'])->group(function () {
                 Route::post('verify-email', 'verifyEmail')->name('auth.verify');
                 Route::post('resend-verification', 'resendVerification')->middleware('throttle:codes');
+            });
+        });
+    });
+
+    Route::prefix('admin')->group(function () {
+        Route::post('login', [AdminController::class, 'login'])->middleware('throttle:auth');
+
+        Route::middleware(['auth:sanctum', 'staff'])->whereUuid(['report', 'account', 'pet', 'photo', 'verification', 'document'])->group(function () {
+            Route::controller(AdminController::class)->group(function () {
+                Route::post('logout', 'logout');
+                Route::get('me', 'me');
+                Route::get('overview', 'overview');
+                Route::get('audit-logs', 'auditLogs')->middleware('staff:audit');
+            });
+
+            Route::middleware('staff:moderate')->controller(ModerationController::class)->group(function () {
+                Route::get('reports', 'reports');
+                Route::get('reports/{report}', 'showReport');
+                Route::patch('reports/{report}', 'updateReport');
+                Route::get('accounts', 'accounts');
+                Route::get('accounts/{account}', 'showAccount');
+                Route::patch('accounts/{account}', 'updateAccount');
+                Route::get('pets', 'pets');
+                Route::get('pets/{pet}', 'showPet');
+                Route::patch('pets/{pet}', 'updatePet');
+                Route::get('photos', 'photos');
+                Route::patch('photos/{photo}', 'updatePhoto');
+                Route::get('photos/{photo}/file', 'photoFile');
+            });
+
+            Route::middleware('staff:verify')->controller(VerificationController::class)->group(function () {
+                Route::get('verifications', 'index');
+                Route::get('verifications/{verification}', 'show');
+                Route::patch('verifications/{verification}', 'update');
+                Route::get('verifications/{verification}/documents/{document}', 'document');
             });
         });
     });

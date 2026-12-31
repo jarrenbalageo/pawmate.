@@ -21,6 +21,11 @@ class Verification extends Model
         return ['evidence_reviewed' => 'array', 'decided_at' => 'datetime', 'expires_at' => 'datetime'];
     }
 
+    public function pet(): BelongsTo
+    {
+        return $this->belongsTo(Pet::class);
+    }
+
     public function record(): BelongsTo
     {
         return $this->belongsTo(HealthRecord::class, 'health_record_id');

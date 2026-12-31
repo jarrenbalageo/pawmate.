@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureAccountReady;
+use App\Http\Middleware\EnsureStaff;
 use App\Support\ApiError;
 use App\Support\ApiException;
 use Illuminate\Foundation\Application;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
-        $middleware->alias(['account' => EnsureAccountReady::class]);
+        $middleware->alias(['account' => EnsureAccountReady::class, 'staff' => EnsureStaff::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

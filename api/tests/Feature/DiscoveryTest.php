@@ -554,6 +554,92 @@ class DiscoveryTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles('health'));
     }
 
+    private function staff(string $role): array
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => $role])->save();
+        $this->app['auth']->forgetGuards();
+        $token = $this->postJson(self::API.'/admin/login', ['email' => $user->email, 'password' => 'password'])->assertOk()->json('data.token');
+
+        return ['Authorization' => "Bearer {$token}"];
+    }
+
+    private function admin(array $as, string $method, string $path, array $body = [])
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->json($method, self::API.'/admin'.$path, $body, $as);
+    }
+
+    public function test_admin_access_is_limited_by_role(): void
+    {
+        $owner = $this->owner();
+        $this->postJson(self::API.'/admin/login', ['email' => $owner->email, 'password' => 'password'])->assertUnauthorized();
+        $this->artisan('staff:role', ['email' => $owner->email, 'role' => 'admin'])->assertSuccessful();
+        $this->admin(['Authorization' => 'Bearer '.$owner->createToken('mobile')->plainTextToken], 'GET', '/me')->assertUnauthorized();
+
+        $reviewer = $this->staff('reviewer');
+        $this->admin($reviewer, 'GET', '/overview')->assertExactJson(['data' => ['pending_verifications' => 0]]);
+        $this->admin($reviewer, 'GET', '/reports')->assertForbidden();
+        $moderator = $this->staff('moderator');
+        $this->admin($moderator, 'GET', '/verifications')->assertForbidden();
+        $this->admin($moderator, 'GET', '/audit-logs')->assertForbidden();
+        $this->admin($moderator, 'PATCH', "/accounts/{$owner->id}", ['action' => 'ban_account', 'reason' => 'x'])->assertForbidden();
+
+        $this->admin($this->staff('admin'), 'GET', '/audit-logs?status=staff&q=role')->assertJsonPath('meta.total', 1);
+        $this->admin($reviewer, 'POST', '/logout')->assertNoContent();
+        $this->admin($reviewer, 'GET', '/me')->assertUnauthorized();
+        $this->travel(9)->hours();
+        $this->admin($moderator, 'GET', '/me')->assertUnauthorized();
+    }
+
+    public function test_admin_moderation(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $report = $this->reportOn('match', $id, ['reason' => 'animal_abuse'])->json('data.id');
+        $photo = $a->photos()->create(['path' => 'a.jpg']);
+        $as = $this->staff('moderator');
+        $do = fn (string $path, string $action) => $this->admin($as, 'PATCH', $path, ['action' => $action, 'reason' => 'Checked.']);
+
+        $this->admin($as, 'GET', '/overview')->assertJsonPath('data.urgent_reports', 1)->assertJsonPath('data.pending_photos', 1);
+        $this->admin($as, 'GET', '/reports?status=urgent&q=sam')->assertJsonPath('data.0.id', $report);
+        $this->admin($as, 'PATCH', "/reports/{$report}", ['action' => 'dismiss'])->assertUnprocessable();
+        $do("/reports/{$report}", 'suspend_pet')->assertOk()->assertJsonPath('data.actions', ['restore'])->assertJsonPath('data.history.0.action', 'suspend_pet');
+        $do("/pets/{$a->id}", 'restore')->assertJsonPath('data.status', 'paused');
+        $this->admin($as, 'GET', "/reports/{$report}")->assertJsonPath('data.actions', []);
+
+        $this->admin($as, 'GET', '/accounts?q='.$a->owner->email)->assertJsonPath('meta.total', 1);
+        $do("/accounts/{$a->owner_id}", 'suspend_account')->assertJsonPath('data.status', 'suspended');
+        $do("/accounts/{$a->owner_id}", 'suspend_account')->assertConflict();
+        $this->admin($as, 'GET', '/pets?status=paused')->assertJsonPath('data.0.id', $a->id);
+
+        $this->admin($as, 'GET', '/photos?status=pending')->assertJsonPath('data.0.pet.id', $a->id);
+        $do("/photos/{$photo->id}", 'approve_photo')->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.approve_photo', 'subject_id' => $photo->id]);
+    }
+
+    public function test_admin_verification(): void
+    {
+        $pet = $this->mine();
+        $record = $pet->healthRecords()->create(['record_type' => 'vaccination', 'name' => 'Rabies']);
+        $this->upload($record->id)->assertCreated();
+        $this->postJson(self::API."/pets/{$pet->id}/verification-requests", ['health_record_id' => $record->id])->assertCreated();
+        $as = $this->staff('reviewer');
+
+        $url = '/verifications/'.$this->admin($as, 'GET', '/verifications?status=open&q=rab')->assertOk()->json('data.0.id');
+        $doc = $this->admin($as, 'GET', $url)->assertJsonPath('data.actions', ['verified', 'rejected'])->json('data.documents.0.url');
+        $this->admin($as, 'GET', $doc)->assertOk();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'verification.document_viewed']);
+
+        $this->admin($as, 'PATCH', $url, ['action' => 'verified', 'reason' => 'Matches.', 'expires' => today()->addYear()->toDateString()])
+            ->assertOk()->assertJsonPath('data.actions', ['revoked']);
+        $this->admin($as, 'GET', '/verifications?status=verified')->assertJsonPath('meta.total', 1);
+
+        $pet->owner->consents()->where('type', 'health_records')->update(['withdrawn_at' => now()]);
+        $this->admin($as, 'GET', $url)->assertJsonPath('data.documents', []);
+        $this->admin($as, 'GET', $doc)->assertNotFound();
+    }
+
     public function test_demo_seeder_is_idempotent(): void
     {
         $this->seed(DemoSeeder::class);
