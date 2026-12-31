@@ -20,6 +20,12 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
 
+    public const PERMISSIONS = [
+        'moderator' => ['moderate'],
+        'reviewer' => ['verify'],
+        'admin' => ['moderate', 'verify', 'audit'],
+    ];
+
     protected $attributes = ['role' => 'owner', 'status' => 'active'];
 
     protected function casts(): array
@@ -51,6 +57,12 @@ class User extends Authenticatable
 
         return $this->consents()->whereNull('withdrawn_at')
             ->where(['type' => $type, 'policy_version' => $versions[$type]])->exists();
+    }
+
+    /** @return list<string> */
+    public function permissions(): array
+    {
+        return self::PERMISSIONS[$this->role] ?? [];
     }
 
     public function isActive(): bool

@@ -8,6 +8,7 @@ use App\Models\Pet;
 use App\Models\User;
 use App\Models\Verification;
 use App\Support\ApiException;
+use App\Support\Audit;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -125,9 +126,6 @@ class VerificationService
 
     private function audit(?string $actorId, string $action, string $recordId, ?string $reason, array $metadata = []): void
     {
-        DB::table('audit_logs')->insert([
-            'actor_id' => $actorId, 'action' => $action, 'subject_type' => 'health_record',
-            'subject_id' => $recordId, 'reason' => $reason, 'metadata' => json_encode((object) $metadata),
-        ]);
+        Audit::log($actorId, $action, 'health_record', $recordId, $reason, $metadata);
     }
 }
