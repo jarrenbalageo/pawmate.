@@ -5,7 +5,6 @@ import '../../../app/router/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_typography.dart';
-import '../../../core/media/private_image.dart';
 import '../../../core/widgets/app_page.dart';
 import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
@@ -39,7 +38,7 @@ class CandidatePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final (:candidate, :mode, :petName) = args;
     final c = candidate;
-    final muted = AppTypography.body.copyWith(color: AppColors.textSecondary);
+    final muted = AppTypography.muted;
     final details = {
       for (final key in c.details.keys)
         if (c.detailValues(key) case final v when v.isNotEmpty) key: v,
@@ -59,34 +58,27 @@ class CandidatePage extends StatelessWidget {
       bottomBar: canSwipe
           ? SwipeButtons(
               name: c.name,
+              mode: mode,
               onAction: (a) => Navigator.of(context).pop(a),
             )
           : action,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: c.photos.isEmpty
-                ? PrivateImage(
-                    path: null,
-                    label: 'No photo of ${c.name}',
-                    fallback: Icons.pets_outlined,
-                  )
-                : PageView(
-                    children: [
-                      for (final (i, p) in c.photos.indexed)
-                        PrivateImage(
-                          path: p.url,
-                          label:
-                              'Photo ${i + 1} of ${c.photos.length} of ${c.name}',
-                        ),
-                    ],
-                  ),
+        PetGallery(name: c.name, photos: c.photos),
+        const SizedBox(height: AppSpacing.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppStatusChip(
+            label: mode.label,
+            tone: mode.tone,
+            icon: mode.icon,
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Semantics(header: true, child: Text(c.name, style: AppTypography.h1)),
+        const SizedBox(height: AppSpacing.smd),
+        Semantics(
+          header: true,
+          child: Text(c.name, style: AppTypography.display),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         Text('${c.summary}\n${c.place}', style: muted),
         const SizedBox(height: AppSpacing.md),
         Text(c.bio, style: AppTypography.body),
@@ -106,48 +98,29 @@ class CandidatePage extends StatelessWidget {
             for (final t in c.temperament)
               AppStatusChip(
                 label: petLabel(t),
-                tone: AppTone.brand,
+                tone: mode.tone,
                 icon: Icons.tag_rounded,
               ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        FormSection(
-          title: 'Fit with $petName',
-          child: AppCard(
-            color: mode == PetMode.companion ? AppColors.surfaceMuted : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.md,
-              children: [
-                FitChip(c.fit),
-                for (final w in c.warnings)
-                  AppBanner(message: w, tone: AppTone.warning),
-                for (final f in c.factors) _FactorRow(f),
-                Text(
-                  c.disclaimer,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSecondaryStrong,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        FormSection(title: 'Fit with $petName', child: _FitPanel(c, mode)),
         FormSection(
           title: '${mode.label} details',
           child: details.isEmpty
               ? Text('Not provided.', style: muted)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpacing.sm,
-                  children: [
-                    for (final d in details.entries)
-                      _Pair(
-                        petLabel(d.key),
-                        d.value.map(candidateLabel).join(', '),
-                      ),
-                  ],
+              : AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.md,
+                    children: [
+                      for (final d in details.entries)
+                        _Pair(
+                          petLabel(d.key),
+                          d.value.map(candidateLabel).join(', '),
+                        ),
+                    ],
+                  ),
                 ),
         ),
         FormSection(
@@ -165,21 +138,129 @@ class CandidatePage extends StatelessWidget {
         ),
         FormSection(
           title: 'Owner',
-          child: Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(c.ownerName, style: AppTypography.body),
-              if (c.ownerVerified)
-                const AppStatusChip(
-                  label: 'Identity verified',
-                  tone: AppTone.success,
+          child: AppCard(
+            color: AppColors.sandSoft,
+            child: Row(
+              spacing: AppSpacing.md,
+              children: [
+                ExcludeSemantics(
+                  child: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: AppColors.sand,
+                    foregroundColor: AppColors.sandInk,
+                    child: Text(
+                      c.ownerName.characters.firstOrNull?.toUpperCase() ?? '',
+                      style: AppTypography.h3.copyWith(
+                        color: AppColors.sandInk,
+                      ),
+                    ),
+                  ),
                 ),
-            ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      Text(c.ownerName, style: AppTypography.h3),
+                      if (c.ownerVerified)
+                        const AppStatusChip(
+                          label: 'Identity verified',
+                          tone: AppTone.verified,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FitPanel extends StatelessWidget {
+  const _FitPanel(this.c, this.mode);
+  final Candidate c;
+  final PetMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = mode.style;
+    final next = switch ((c.fit, mode)) {
+      (FitStatus.vetReview, _) =>
+        'Talk to a veterinarian before making any plans.',
+      (_, PetMode.breeding) =>
+        'Ask the owner for relevant records and consult a veterinarian.',
+      (FitStatus.moreInfo, _) =>
+        'Ask the owner about anything missing before you meet.',
+      (_, PetMode.playdate) => 'Arrange a supervised first playdate in public.',
+      (_, PetMode.companion) => 'Plan a short, supervised first introduction.',
+    };
+    return AppCard(
+      color: style.surface,
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.md,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: FitChip(c.fit),
+                    ),
+                  ),
+                ),
+                for (final w in c.warnings)
+                  AppBanner(message: w, tone: AppTone.warning),
+                for (final (outcome, title) in const [
+                  (FactorOutcome.match, 'What fits'),
+                  (FactorOutcome.mismatch, 'What differs'),
+                  (FactorOutcome.unknown, 'What’s missing'),
+                ])
+                  if (c.factors.where((f) => f.outcome == outcome).toList()
+                      case final group when group.isNotEmpty) ...[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: AppTypography.label.copyWith(color: style.ink),
+                      ),
+                    ),
+                    for (final f in group) _FactorRow(f),
+                  ],
+                Text(c.disclaimer, style: AppTypography.mutedSmall),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.smd,
+              children: [
+                IconTile(Icons.arrow_forward_rounded, tone: mode.tone),
+                Expanded(child: _Pair('Next step', next)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -197,12 +278,7 @@ class _Pair extends StatelessWidget {
         label,
         style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
       ),
-      Text(
-        value,
-        style: AppTypography.bodySmall.copyWith(
-          color: AppColors.textSecondaryStrong,
-        ),
-      ),
+      Text(value, style: AppTypography.mutedSmall),
     ],
   );
 }
@@ -215,12 +291,12 @@ class _FactorRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, color, meaning) = switch (factor.outcome) {
       FactorOutcome.match => (
-        Icons.check_circle_outline_rounded,
+        Icons.check_circle_rounded,
         AppColors.successText,
         'Matches',
       ),
       FactorOutcome.mismatch => (
-        Icons.remove_circle_outline_rounded,
+        Icons.remove_circle_rounded,
         AppColors.warningText,
         'Differs',
       ),
@@ -233,7 +309,7 @@ class _FactorRow extends StatelessWidget {
     return MergeSemantics(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
+        spacing: AppSpacing.smd,
         children: [
           Icon(icon, color: color, size: 22, semanticLabel: meaning),
           Expanded(child: _Pair(factor.label, factor.detail)),

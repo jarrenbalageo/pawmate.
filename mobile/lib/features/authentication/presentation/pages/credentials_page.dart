@@ -6,6 +6,7 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_page.dart';
+import '../../../../core/widgets/brand_logo.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../domain/auth_validators.dart';
 import '../bloc/auth_form_cubit.dart';
@@ -67,6 +68,11 @@ class _CredentialsPageState extends State<CredentialsPage> {
           ),
         ],
         children: [
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ExcludeSemantics(child: BrandIcon(size: 56)),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           Form(
             key: _formKey,
             onChanged: context.read<AuthFormCubit>().clearFailure,

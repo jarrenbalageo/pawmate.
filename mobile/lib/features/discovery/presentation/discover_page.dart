@@ -3,10 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_typography.dart';
+import '../../../core/accessibility/reduced_motion.dart';
+import '../../../core/media/private_image.dart';
 import '../../../core/widgets/app_state_views.dart';
-import '../../../core/widgets/app_status.dart';
 import '../../../core/widgets/app_surfaces.dart';
+import '../../../core/widgets/fade_slide_in.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../matches/domain/pet_match.dart';
 import '../../matches/presentation/match_moment.dart';
@@ -74,13 +78,26 @@ class _DiscoverPageState extends State<DiscoverPage> {
         final pets = context.watch<PetsCubit>().state;
         final count = state.filters.activeCount;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Discover'),
+          appBar: TabHeader(
+            'Discover',
+            leading: switch ((state.pet, pets)) {
+              (final pet?, PetsState(loadFailure: null, pets: final all?)) =>
+                _PetSwitcher(
+                  pet: pet,
+                  options: all.where((p) => p.activeModes.isNotEmpty).toList(),
+                  onSelected: _cubit.selectPet,
+                ),
+              _ => null,
+            },
             actions: [
               if (state.catalog != null && state.candidates != null)
                 Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: IconButton(
+                  padding: const EdgeInsets.only(left: AppSpacing.sm),
+                  child: IconButton.filledTonal(
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.surface,
+                      side: const BorderSide(color: AppColors.hairline),
+                    ),
                     tooltip: count == 0 ? 'Filters' : 'Filters, $count on',
                     onPressed: state.busy ? null : () => _openFilters(state),
                     icon: ExcludeSemantics(
@@ -107,20 +124,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
               actionLabel: 'Go to My Pets',
               onAction: () => context.go(AppRoutes.myPets),
             ),
-            PetsState(pets: final all?) => _content(state, all),
+            PetsState(pets: _?) => _content(state),
           },
         );
       },
     ),
   );
 
-  bool get _largeText => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+  bool get _largeText => context.largeText;
 
-  Widget _content(DiscoveryState state, List<Pet> all) {
+  Widget _content(DiscoveryState state) {
     final pet = state.pet!;
     final mode = state.mode!;
     final candidates = state.candidates ?? const <Candidate>[];
-    final eligible = all.where((p) => p.activeModes.isNotEmpty).toList();
 
     return Center(
       child: ConstrainedBox(
@@ -137,22 +153,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   horizontal: AppSpacing.page,
                   vertical: AppSpacing.xs,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _PetSwitcher(
-                      pet: pet,
-                      options: eligible,
-                      onSelected: _cubit.selectPet,
-                    ),
-                    ChoiceWrap(
-                      choices: [for (final m in pet.activeModes) m.name],
-                      selected: {mode.name},
-                      labelOf: petLabel,
-                      onToggle: (m, _) =>
-                          _cubit.selectMode(PetMode.values.byName(m)),
-                    ),
-                  ],
+                child: AppSegmented<PetMode>(
+                  options: pet.activeModes.toList(),
+                  value: mode,
+                  labelOf: (m) => m.label,
+                  color: mode.style.solid,
+                  onColor: mode.style.onSolid,
+                  onChanged: _cubit.selectMode,
                 ),
               ),
             ),
@@ -209,37 +216,56 @@ class _DiscoverPageState extends State<DiscoverPage> {
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.sm,
+        spacing: AppSpacing.smd,
         children: [
           if (!_largeText)
-            AppBanner(
-              tone: mode == PetMode.breeding ? AppTone.info : mode.tone,
-              icon: mode.icon,
-              message: switch (mode) {
-                PetMode.breeding => 'Results compare profiles only. Consult a veterinarian before breeding.',
-                PetMode.playdate => 'Meet somewhere public and supervise play.',
-                PetMode.companion =>
-                  'Arrange a gradual, supervised introduction.',
-              },
+            Semantics(
+              liveRegion: true,
+              container: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Icon(mode.icon, size: 18, color: mode.style.ink),
+                    Expanded(
+                      child: Text(
+                        switch (mode) {
+                          PetMode.breeding => 'Results compare profiles only. Consult a veterinarian before breeding.',
+                          PetMode.playdate =>
+                            'Meet somewhere public and supervise play.',
+                          PetMode.companion =>
+                            'Arrange a gradual, supervised introduction.',
+                        },
+                        style: AppTypography.caption.copyWith(
+                          color: mode.style.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           Expanded(
-            child: SwipeDeck(
+            child: FadeSlideIn(
               key: ValueKey('${pet.id}.${mode.name}'),
-              candidates: candidates,
-              mode: mode,
-              onSwipe: _cubit.swipe,
-              onOpen: (c) async {
-                final CandidateArgs args = (
-                  candidate: c,
-                  mode: mode,
-                  petName: pet.name,
-                );
-                final action = await context.push<SwipeAction>(
-                  AppRoutes.candidate(c.id),
-                  extra: args,
-                );
-                if (action != null) await _cubit.swipe(c, action);
-              },
+              child: SwipeDeck(
+                candidates: candidates,
+                mode: mode,
+                onSwipe: _cubit.swipe,
+                onOpen: (c) async {
+                  final CandidateArgs args = (
+                    candidate: c,
+                    mode: mode,
+                    petName: pet.name,
+                  );
+                  final action = await context.push<SwipeAction>(
+                    AppRoutes.candidate(c.id),
+                    extra: args,
+                  );
+                  if (action != null) await _cubit.swipe(c, action);
+                },
+              ),
             ),
           ),
         ],
@@ -306,39 +332,63 @@ class _PetSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = Text('For ${pet.name}', overflow: TextOverflow.ellipsis);
-    if (options.length < 2) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: AppStatusChip(
-          label: 'For ${pet.name}',
-          icon: Icons.pets_outlined,
-        ),
-      );
-    }
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: PopupMenuButton<Pet>(
-        tooltip: 'Switch pet',
-        initialValue: pet,
-        onSelected: onSelected,
-        itemBuilder: (_) => [
-          for (final p in options) PopupMenuItem(value: p, child: Text(p.name)),
-        ],
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpacing.minTouchTarget,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.sm,
-            children: [
-              const Icon(Icons.pets_outlined, size: 20),
-              Flexible(child: label),
-              const Icon(Icons.expand_more_rounded),
-            ],
+    final label = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.smd,
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            width: 40,
+            height: 40,
+            padding: const EdgeInsets.all(2),
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: ClipOval(
+              child: PrivateImage(
+                path: pet.photos.firstOrNull?.thumbnailUrl,
+                label: '',
+                fallback: Icons.pets_outlined,
+              ),
+            ),
           ),
         ),
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              text: 'For ',
+              style: AppTypography.h2.copyWith(color: AppColors.textSecondary),
+              children: [
+                TextSpan(
+                  text: pet.name,
+                  style: AppTypography.h2.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (options.length > 1) const Icon(Icons.expand_more_rounded),
+      ],
+    );
+    if (options.length < 2) return label;
+    return PopupMenuButton<Pet>(
+      tooltip: 'Switch pet',
+      initialValue: pet,
+      position: PopupMenuPosition.under,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final p in options) PopupMenuItem(value: p, child: Text(p.name)),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppSpacing.minTouchTarget,
+          minWidth: AppSpacing.minTouchTarget,
+        ),
+        child: label,
       ),
     );
   }

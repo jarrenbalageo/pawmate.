@@ -69,7 +69,7 @@ class FormSection extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.smd),
         child,
       ],
     ),
@@ -118,16 +118,69 @@ class ProgressBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: Container(
         height: 8,
-        color: AppColors.border,
+        color: AppColors.primaryTint,
         alignment: AlignmentDirectional.centerStart,
         child: AnimatedFractionallySizedBox(
           duration: context.motion(AppMotion.emphasized),
           curve: AppMotion.enter,
           widthFactor: value.clamp(0, 1),
           heightFactor: 1,
-          child: const ColoredBox(color: AppColors.primary),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
         ),
       ),
     ),
   );
+}
+
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({super.key, required this.value, required this.label});
+
+  final double value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    value: '${(value * 100).round()}%',
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value.clamp(0, 1)),
+      duration: context.motion(AppMotion.celebration),
+      curve: AppMotion.enter,
+      builder: (_, t, _) =>
+          CustomPaint(size: const Size.square(28), painter: _Ring(t)),
+    ),
+  );
+}
+
+class _Ring extends CustomPainter {
+  const _Ring(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(2.5);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..color = AppColors.primaryTint;
+    canvas.drawOval(rect, paint);
+    if (t > 0) {
+      canvas.drawArc(
+        rect,
+        -1.5708,
+        6.2832 * t,
+        false,
+        paint..color = AppColors.primary,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.t != t;
 }

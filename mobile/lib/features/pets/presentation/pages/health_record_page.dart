@@ -118,6 +118,7 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
             label: r.verification == 'not_submitted'
                 ? 'Request verification'
                 : 'Request again',
+            icon: Icons.verified_outlined,
             isLoading: busy,
             onPressed: () => _request(r),
           ),
@@ -128,32 +129,57 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
         ),
       ],
       children: [
-        Text(recordMeta(context, r), style: muted),
-        const SizedBox(height: AppSpacing.sm),
-        RecordStatus(r),
-        if (r.notes case final notes?) ...[
-          const SizedBox(height: AppSpacing.md),
-          Text(notes, style: AppTypography.body),
-        ],
-        const SizedBox(height: AppSpacing.sm),
-        if (editable || r.shared)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Share in Discover'),
-            value: r.shared,
-            onChanged: busy
-                ? null
-                : (on) => _cubit.shareRecord(pet.id, r.id, on),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.smd,
+            children: [
+              Text(recordMeta(context, r), style: muted),
+              RecordStatus(r),
+              if (r.notes case final notes?)
+                Text(notes, style: AppTypography.body),
+              if (editable || r.shared) ...[
+                const Divider(),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: IconTile(
+                    r.shared
+                        ? Icons.visibility_outlined
+                        : Icons.lock_outline_rounded,
+                  ),
+                  subtitle: Text(
+                    r.shared
+                        ? 'Other owners can see this summary'
+                        : 'Only you can see this',
+                  ),
+                  title: const Text('Share in Discover'),
+                  value: r.shared,
+                  onChanged: busy
+                      ? null
+                      : (on) => _cubit.shareRecord(pet.id, r.id, on),
+                ),
+              ],
+            ],
           ),
-        const SizedBox(height: AppSpacing.md),
+        ),
+        const SizedBox(height: AppSpacing.lg),
         if (!consented) ...[
           const AppBanner(
             message: 'Turn on health records consent in Profile to add documents or request verification.',
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        if (_outcome(r) case final outcome?)
-          FormSection(title: 'Verification', child: outcome),
+        FormSection(
+          title: 'Verification',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.smd,
+            children: [
+              AppCard(child: VerificationTimeline(r)),
+              ?_outcome(r),
+            ],
+          ),
+        ),
         FormSection(
           title: 'Documents',
           note: 'Only you and our reviewers can see these.',
@@ -179,6 +205,7 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
               if (editable && r.documents.length < maxRecordDocuments)
                 AppButton(
                   label: 'Add document photo',
+                  icon: Icons.add_a_photo_outlined,
                   variant: AppButtonVariant.secondary,
                   isLoading: busy && !r.canRequestReview,
                   onPressed: busy

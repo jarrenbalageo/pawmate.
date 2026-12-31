@@ -6,7 +6,6 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
-import '../../../../core/media/private_image.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_page.dart';
 import '../../../../core/widgets/app_state_views.dart';
@@ -62,6 +61,7 @@ class PetDetailPage extends StatelessWidget {
         if (editable)
           AppButton(
             label: 'Edit profile',
+            icon: Icons.edit_outlined,
             onPressed: () => context.push(AppRoutes.editPet(pet.id)),
           ),
         if (editable && pet.isComplete)
@@ -86,35 +86,14 @@ class PetDetailPage extends StatelessWidget {
       ],
       children: [
         if (pet.photos.isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: PageView(
-                children: [
-                  for (final (i, photo) in pet.photos.indexed)
-                    PrivateImage(
-                      path: photo.url,
-                      label:
-                          'Photo ${i + 1} of ${pet.photos.length} of ${pet.name}',
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (pet.photos.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                '${pet.photos.length} photos · swipe to see more',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          const SizedBox(height: AppSpacing.md),
+          PetGallery(name: pet.name, photos: pet.photos),
+          const SizedBox(height: AppSpacing.lg),
         ],
-        Semantics(header: true, child: Text(pet.name, style: AppTypography.h1)),
+        Semantics(
+          header: true,
+          child: Text(pet.name, style: AppTypography.display),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           [
             petSummary(pet),
@@ -122,13 +101,16 @@ class PetDetailPage extends StatelessWidget {
           ].where((s) => s.isNotEmpty).join(' · '),
           style: muted,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.smd),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: PetStatusChip(pet.status),
         ),
         const SizedBox(height: AppSpacing.md),
-        PetCompleteness(pet),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: PetCompleteness(pet),
+        ),
         const SizedBox(height: AppSpacing.lg),
         if (pet.missingFields.isNotEmpty && editable)
           FormSection(
@@ -143,7 +125,7 @@ class PetDetailPage extends StatelessWidget {
           title: 'About',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpacing.sm,
+            spacing: AppSpacing.md,
             children: [
               Text(pet.bio ?? 'No description yet.', style: AppTypography.body),
               Wrap(
@@ -175,7 +157,13 @@ class PetDetailPage extends StatelessWidget {
           title: 'Modes',
           child: pet.modes.isEmpty
               ? Text('No modes chosen yet.', style: muted)
-              : PetModeToggles(pet: pet, busy: busy),
+              : AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: PetModeToggles(pet: pet, busy: busy),
+                ),
         ),
         FormSection(
           title: 'Health records',
@@ -183,8 +171,7 @@ class PetDetailPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (pet.healthRecords.isEmpty)
-                const NoRecords(),
+              if (pet.healthRecords.isEmpty) const NoRecords(),
               for (final r in pet.healthRecords)
                 HealthRecordTile(
                   r,

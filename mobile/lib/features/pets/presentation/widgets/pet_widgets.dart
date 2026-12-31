@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/media/private_image.dart';
 import '../../../../core/widgets/app_status.dart';
+import '../../../../core/widgets/app_surfaces.dart';
 import '../../../../core/widgets/form_parts.dart';
 import '../../domain/pet.dart';
 import '../bloc/pets_cubit.dart';
@@ -24,19 +26,21 @@ class PetCompleteness extends StatelessWidget {
   final Pet pet;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpacing.xs,
+  Widget build(BuildContext context) => Row(
+    spacing: AppSpacing.smd,
     children: [
-      ExcludeSemantics(
-        child: Text(
-          'Profile ${pet.completeness}% complete',
-          style: AppTypography.caption.copyWith(
-            color: AppColors.textSecondaryStrong,
+      ProgressRing(
+        value: pet.completeness / 100,
+        label: 'Profile completeness',
+      ),
+      Expanded(
+        child: ExcludeSemantics(
+          child: Text(
+            'Profile ${pet.completeness}% complete',
+            style: AppTypography.label,
           ),
         ),
       ),
-      ProgressBar(value: pet.completeness / 100, label: 'Profile completeness'),
     ],
   );
 }
@@ -52,7 +56,7 @@ class PetModeToggles extends StatelessWidget {
       for (final m in pet.modes)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          secondary: Icon(m.mode.icon, color: m.mode.tone.foreground),
+          secondary: IconTile(m.mode.icon, tone: m.mode.tone),
           title: Text(m.mode.label),
           subtitle: Text(m.isActive ? 'On' : 'Paused'),
           value: m.isActive,
@@ -98,59 +102,68 @@ class HealthRecordTile extends StatelessWidget {
         ),
         if (record.notes case final notes? when onOpen == null)
           Text(notes, style: AppTypography.bodySmall),
+        const SizedBox(height: 2),
         RecordStatus(record),
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (onOpen == null)
-                  details
-                else
-                  Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: onOpen,
-                      borderRadius: BorderRadius.circular(AppSpacing.sm),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: AppSpacing.minTouchTarget,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(child: details),
-                            const Icon(Icons.chevron_right_rounded),
-                          ],
+      padding: const EdgeInsets.only(bottom: AppSpacing.smd),
+      child: AppCard(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          onRemove == null ? AppSpacing.md : AppSpacing.xs,
+          showSharing ? AppSpacing.xs : AppSpacing.md,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (onOpen == null)
+                    details
+                  else
+                    Semantics(
+                      button: true,
+                      child: InkWell(
+                        onTap: onOpen,
+                        borderRadius: BorderRadius.circular(AppSpacing.sm),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpacing.minTouchTarget,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(child: details),
+                              const Icon(Icons.chevron_right_rounded),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                if (showSharing)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Share in Discover',
-                      style: AppTypography.bodySmall,
+                  if (showSharing)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Share in Discover',
+                        style: AppTypography.bodySmall,
+                      ),
+                      value: record.shared,
+                      onChanged: onShare,
                     ),
-                    value: record.shared,
-                    onChanged: onShare,
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          if (onRemove != null)
-            IconButton(
-              tooltip: 'Remove ${record.name}',
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: onRemove,
-            ),
-        ],
+            if (onRemove != null)
+              IconButton(
+                tooltip: 'Remove ${record.name}',
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: onRemove,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -174,8 +187,8 @@ class RecordStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (tone, icon) = switch (record.source) {
-      'professionally_verified' => (AppTone.success, Icons.verified_outlined),
-      'document_uploaded' => (AppTone.brand, Icons.description_outlined),
+      'professionally_verified' => (AppTone.verified, Icons.verified_rounded),
+      'document_uploaded' => (AppTone.brand, Icons.attach_file_rounded),
       _ => (AppTone.neutral, Icons.person_outline_rounded),
     };
     return Wrap(
@@ -187,7 +200,14 @@ class RecordStatus extends StatelessWidget {
           AppStatusChip(
             label: petLabel(record.verification),
             tone: record.inReview ? AppTone.info : AppTone.warning,
-            icon: record.inReview ? Icons.schedule_rounded : null,
+            icon: switch (record.verification) {
+              'submitted' => Icons.schedule_rounded,
+              'under_review' => Icons.manage_search_rounded,
+              'rejected' => Icons.cancel_outlined,
+              'expired' => Icons.event_busy_outlined,
+              'revoked' => Icons.gpp_bad_outlined,
+              _ => null,
+            },
           ),
       ],
     );
@@ -224,4 +244,184 @@ class PetsErrorListener extends StatelessWidget {
     },
     child: child,
   );
+}
+
+/// Swipeable photos with page dots.
+class PetGallery extends StatefulWidget {
+  const PetGallery({super.key, required this.name, required this.photos});
+  final String name;
+  final List<PetPhoto> photos;
+
+  @override
+  State<PetGallery> createState() => _PetGalleryState();
+}
+
+class _PetGalleryState extends State<PetGallery> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = widget.photos;
+    final name = widget.name;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: photos.isEmpty
+            ? PrivateImage(
+                path: null,
+                label: 'No photo of $name',
+                fallback: Icons.pets_outlined,
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView(
+                    onPageChanged: (i) => setState(() => _page = i),
+                    children: [
+                      for (final (i, p) in photos.indexed)
+                        PrivateImage(
+                          path: p.url,
+                          label: 'Photo ${i + 1} of ${photos.length} of $name',
+                        ),
+                    ],
+                  ),
+                  if (photos.length > 1)
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          margin: const EdgeInsets.all(AppSpacing.smd),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: AppColors.scrim.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              for (var i = 0; i < photos.length; i++)
+                                Container(
+                                  width: i == _page ? 18 : 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface.withValues(
+                                      alpha: i == _page ? 1 : 0.6,
+                                    ),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+enum _Step { done, current, todo, stopped }
+
+/// Record added, document attached, review, decision.
+class VerificationTimeline extends StatelessWidget {
+  const VerificationTimeline(this.record, {super.key});
+  final HealthRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = record;
+    final attached = r.documents.isNotEmpty || r.source != 'owner_provided';
+    final decided = !r.inReview && r.verification != 'not_submitted';
+    final steps = [
+      ('Record added', _Step.done),
+      ('Document attached', attached ? _Step.done : _Step.todo),
+      (
+        'Review',
+        r.inReview
+            ? _Step.current
+            : decided
+            ? _Step.done
+            : _Step.todo,
+      ),
+      (
+        r.isVerified
+            ? 'Approved'
+            : decided
+            ? petLabel(r.verification)
+            : 'Decision',
+        r.isVerified
+            ? _Step.done
+            : decided
+            ? _Step.stopped
+            : _Step.todo,
+      ),
+    ];
+    return Column(
+      children: [
+        for (final (i, (label, step)) in steps.indexed)
+          _row(label, step, last: i == steps.length - 1),
+      ],
+    );
+  }
+
+  Widget _row(String label, _Step step, {required bool last}) {
+    final (icon, color, meaning) = switch (step) {
+      _Step.done => (
+        last ? Icons.verified_rounded : Icons.check_circle_rounded,
+        AppColors.primary,
+        'Done',
+      ),
+      _Step.current => (Icons.timelapse_rounded, AppColors.info, 'In progress'),
+      _Step.stopped => (
+        Icons.error_rounded,
+        AppColors.warning,
+        'Needs attention',
+      ),
+      _Step.todo => (
+        Icons.radio_button_unchecked_rounded,
+        AppColors.controlBorder,
+        'Not started',
+      ),
+    };
+    return MergeSemantics(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.smd,
+          children: [
+            Column(
+              children: [
+                Icon(icon, color: color, size: 22, semanticLabel: meaning),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      constraints: const BoxConstraints(minHeight: 14),
+                      color: step == _Step.done
+                          ? AppColors.primary
+                          : AppColors.border,
+                    ),
+                  ),
+              ],
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: 1, bottom: last ? 0 : 14),
+                child: Text(
+                  label,
+                  style: step == _Step.todo
+                      ? AppTypography.mutedSmall
+                      : AppTypography.label,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

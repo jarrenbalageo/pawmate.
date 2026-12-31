@@ -7,6 +7,8 @@ import '../../app/theme/app_typography.dart';
 import '../accessibility/reduced_motion.dart';
 import '../errors/failure.dart';
 import 'app_button.dart';
+import 'brand_logo.dart';
+import 'fade_slide_in.dart';
 
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
@@ -16,6 +18,7 @@ class AppEmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.quiet = false,
   });
 
   final IconData icon;
@@ -23,6 +26,7 @@ class AppEmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +40,7 @@ class AppEmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: AppColors.primarySoft,
-                child: Icon(icon, size: 32, color: AppColors.primary),
-              ),
+              FadeSlideIn(child: BrandSpot(icon, quiet: quiet)),
               const SizedBox(height: AppSpacing.lg),
               Semantics(
                 header: true,
@@ -53,9 +53,7 @@ class AppEmptyState extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 message,
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: AppTypography.muted,
                 textAlign: TextAlign.center,
               ),
               if (actionLabel != null && onAction != null) ...[
@@ -81,6 +79,7 @@ class AppOfflineState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppEmptyState(
+    quiet: true,
     icon: Icons.wifi_off_rounded,
     title: 'You’re offline',
     message: 'Check your connection and try again.',
@@ -103,6 +102,7 @@ class AppErrorState extends StatelessWidget {
   Widget build(BuildContext context) => failure is NetworkFailure
       ? AppOfflineState(onRetry: onRetry)
       : AppEmptyState(
+          quiet: true,
           icon: Icons.error_outline_rounded,
           title: 'Something went wrong',
           message: failure.message,
@@ -160,7 +160,7 @@ class _AppSkeletonState extends State<AppSkeleton>
       width: widget.width,
       height: widget.height,
       decoration: BoxDecoration(
-        color: AppColors.border,
+        color: AppColors.hairline,
         borderRadius: BorderRadius.circular(widget.radius),
       ),
     ),

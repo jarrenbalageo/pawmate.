@@ -6,6 +6,7 @@ import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/errors/failure.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_status.dart';
 import '../../../../core/widgets/app_surfaces.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/form_parts.dart';
@@ -43,7 +44,7 @@ class _ExportDataTileState extends State<ExportDataTile> {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.mail_outline_rounded),
+    leading: const IconTile(Icons.mail_outline_rounded),
     title: const Text('Export my data'),
     enabled: !_busy,
     trailing: _busy

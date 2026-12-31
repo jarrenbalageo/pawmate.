@@ -26,30 +26,50 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = user.profile!;
-    final (statusLabel, tone) = switch (profile.identityStatus) {
-      'verified' => ('Identity checked', AppTone.success),
-      'submitted' ||
-      'under_review' => ('Identity check pending', AppTone.warning),
-      _ => ('Identity not checked', AppTone.neutral),
+    final (statusLabel, tone, statusIcon) = switch (profile.identityStatus) {
+      'verified' => (
+        'Identity checked',
+        AppTone.verified,
+        Icons.verified_rounded,
+      ),
+      'submitted' || 'under_review' => (
+        'Identity check pending',
+        AppTone.info,
+        Icons.schedule_rounded,
+      ),
+      _ => ('Identity not checked', AppTone.neutral, Icons.badge_outlined),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: const TabHeader('Profile'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: AppSpacing.maxContentWidth,
           ),
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.page),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              AppSpacing.smd,
+              AppSpacing.page,
+              AppSpacing.lg,
+            ),
             children: [
               AppCard(
+                color: AppColors.primaryDark,
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpacing.sm,
+                  spacing: AppSpacing.smd,
                   children: [
-                    ClipOval(
-                      child: SizedBox.square(
-                        dimension: 72,
+                    Container(
+                      width: 80,
+                      height: 80,
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: AppColors.accent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: ClipOval(
                         child: PrivateImage(
                           path: profile.photoUrl,
                           label: 'Your profile photo',
@@ -57,12 +77,23 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(profile.displayName, style: AppTypography.h2),
-                    Text(
-                      '${profile.city}\n${user.email}',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpacing.xs,
+                      children: [
+                        Text(
+                          profile.displayName,
+                          style: AppTypography.h1.copyWith(
+                            color: AppColors.surface,
+                          ),
+                        ),
+                        Text(
+                          '${profile.city}\n${user.email}',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.primaryTint,
+                          ),
+                        ),
+                      ],
                     ),
                     Wrap(
                       spacing: AppSpacing.sm,
@@ -75,7 +106,7 @@ class ProfilePage extends StatelessWidget {
                         AppStatusChip(
                           label: statusLabel,
                           tone: tone,
-                          icon: Icons.badge_outlined,
+                          icon: statusIcon,
                         ),
                       ],
                     ),
@@ -84,11 +115,11 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               AppCard(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.edit_outlined),
+                      leading: const IconTile(Icons.edit_outlined),
                       title: const Text('Edit profile'),
                       subtitle: Text(
                         profile.precision == LocationPrecision.city
@@ -101,7 +132,7 @@ class ProfilePage extends StatelessWidget {
                     if (user.healthConsent != null)
                       _HealthConsentSwitch(granted: user.healthConsentGranted),
                     ListTile(
-                      leading: const Icon(Icons.block_rounded),
+                      leading: const IconTile(Icons.block_rounded),
                       title: const Text('Blocked accounts'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push(AppRoutes.blocked),
@@ -112,7 +143,7 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               AppCard(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: Column(
                   children: [
                     for (final policy in Policy.values)
@@ -174,7 +205,7 @@ class _HealthConsentSwitchState extends State<_HealthConsentSwitch> {
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
-    secondary: const Icon(Icons.medical_information_outlined),
+    secondary: const IconTile(Icons.medical_information_outlined),
     title: const Text('Health records consent'),
     value: widget.granted,
     onChanged: _busy ? null : _set,

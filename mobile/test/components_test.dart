@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawmate/app/theme/app_colors.dart';
+import 'package:pawmate/app/theme/app_spacing.dart';
 import 'package:pawmate/app/theme/app_theme.dart';
 import 'package:pawmate/core/errors/failure.dart';
 import 'package:pawmate/core/widgets/app_button.dart';
@@ -34,6 +35,15 @@ void main() {
       (AppColors.textSecondary, AppColors.surface),
       (AppColors.primary, AppColors.background),
       (AppColors.danger, AppColors.background),
+      for (final s in [ModeStyle.calm, ModeStyle.lively, ModeStyle.warm]) ...[
+        (s.ink, s.surface),
+        (s.ink, s.tint),
+        (s.onSolid, s.solid),
+        (s.onLike, s.like),
+        (AppColors.textSecondaryStrong, s.surface),
+      ],
+      (AppColors.primaryTint, AppColors.primaryDark),
+      (AppColors.surface, AppColors.textPrimary),
     ];
     for (final (fg, bg) in textPairs) {
       expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$fg/$bg');

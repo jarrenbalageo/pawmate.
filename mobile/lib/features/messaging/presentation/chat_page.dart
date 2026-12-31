@@ -10,6 +10,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_state_views.dart';
 import '../../../core/widgets/app_status.dart';
+import '../../../core/widgets/fade_slide_in.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../../core/widgets/app_surfaces.dart';
 import '../../matches/domain/pet_match.dart';
@@ -91,6 +92,7 @@ class _ChatPageState extends State<ChatPage> {
       return Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
+          toolbarHeight: 64,
           title: _Header(match),
           actions: [UnmatchMenu(match, returnTo: AppRoutes.messages)],
         ),
@@ -143,7 +145,7 @@ class _Header extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              PetAvatar(c, size: 40),
+              PetAvatar(c, size: 44, ring: match.mode.style.tint),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -211,6 +213,7 @@ class _Messages extends StatelessWidget {
                     )
                   : AppBanner(
                       message: _safetyTip(match.mode),
+                      tone: match.mode.tone,
                       icon: Icons.shield_outlined,
                     ),
             );
@@ -237,18 +240,21 @@ class _Messages extends StatelessWidget {
                     ),
                   ),
                 ),
-              _Bubble(
-                m,
-                sender: match.candidate.ownerName,
-                showStatus: m.pending || i == newestOwn,
-                onReport: () => reportOwner(
-                  context,
-                  subject: (type: SubjectType.message, id: m.id),
-                  ownerName: match.candidate.ownerName,
-                  onBlocked: UnmatchMenu.leaveAfterBlock(
+              FadeSlideIn(
+                offset: i == 0 ? 12 : 0,
+                child: _Bubble(
+                  m,
+                  sender: match.candidate.ownerName,
+                  showStatus: m.pending || i == newestOwn,
+                  onReport: () => reportOwner(
                     context,
-                    match.id,
-                    AppRoutes.messages,
+                    subject: (type: SubjectType.message, id: m.id),
+                    ownerName: match.candidate.ownerName,
+                    onBlocked: UnmatchMenu.leaveAfterBlock(
+                      context,
+                      match.id,
+                      AppRoutes.messages,
+                    ),
                   ),
                 ),
               ),
@@ -280,12 +286,15 @@ class _Bubble extends StatelessWidget {
         builder: (sheet) => Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.copy_rounded),
+              leading: const IconTile(Icons.copy_rounded),
               title: const Text('Copy'),
               onTap: () => Navigator.of(sheet).pop(false),
             ),
             ListTile(
-              leading: const Icon(Icons.flag_outlined),
+              leading: const IconTile(
+                Icons.flag_outlined,
+                tone: AppTone.danger,
+              ),
               title: const Text('Report message'),
               onTap: () => Navigator.of(sheet).pop(true),
             ),
@@ -354,23 +363,19 @@ class _Bubble extends StatelessWidget {
                           : Border.all(
                               color: failed
                                   ? AppColors.danger
-                                  : AppColors.border,
+                                  : AppColors.hairline,
                             ),
                       borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(AppRadius.button),
-                        topRight: const Radius.circular(AppRadius.button),
-                        bottomLeft: Radius.circular(
-                          mine ? AppRadius.button : AppSpacing.xs,
-                        ),
-                        bottomRight: Radius.circular(
-                          mine ? AppSpacing.xs : AppRadius.button,
-                        ),
+                        topLeft: const Radius.circular(AppRadius.tile),
+                        topRight: const Radius.circular(AppRadius.tile),
+                        bottomLeft: Radius.circular(mine ? AppRadius.tile : 6),
+                        bottomRight: Radius.circular(mine ? 6 : AppRadius.tile),
                       ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                       child: mine
                           ? SelectableText(message.body, style: style)
@@ -442,8 +447,8 @@ class _ComposerState extends State<_Composer> {
     padding: const EdgeInsets.fromLTRB(
       AppSpacing.md,
       AppSpacing.sm,
-      AppSpacing.sm,
-      AppSpacing.sm,
+      AppSpacing.md,
+      AppSpacing.smd,
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -458,11 +463,22 @@ class _ComposerState extends State<_Composer> {
             inputFormatters: [
               LengthLimitingTextInputFormatter(maxMessageLength),
             ],
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Message',
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
                 vertical: 12,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                borderSide: const BorderSide(color: AppColors.controlBorder),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 2,
+                ),
               ),
             ),
           ),
@@ -474,10 +490,12 @@ class _ComposerState extends State<_Composer> {
             style: IconButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.surface,
+              disabledBackgroundColor: AppColors.surfaceMuted,
+              disabledForegroundColor: AppColors.textSecondaryStrong,
               minimumSize: const Size.square(AppSpacing.minTouchTarget),
             ),
             onPressed: value.text.trim().isEmpty ? null : _send,
-            icon: const Icon(Icons.send_rounded),
+            icon: const Icon(Icons.arrow_upward_rounded),
           ),
         ),
       ],

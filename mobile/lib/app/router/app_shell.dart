@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/accessibility/reduced_motion.dart';
 import '../../features/messaging/presentation/inbox_cubit.dart';
 import '../../features/messaging/presentation/messaging_widgets.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
+import '../theme/app_spacing.dart';
 import 'app_routes.dart';
 
 enum AppTab {
@@ -18,8 +20,8 @@ enum AppTab {
   matches(
     AppRoutes.matches,
     'Matches',
-    Icons.handshake_outlined,
-    Icons.handshake_rounded,
+    Icons.join_inner_outlined,
+    Icons.join_full_rounded,
   ),
   messages(
     AppRoutes.messages,
@@ -57,29 +59,33 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       body: shell,
       bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.card),
           ),
+          boxShadow: AppElevation.floating,
         ),
-        position: DecorationPosition.foreground,
-        child: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          animationDuration: context.motion(AppMotion.standard),
-          onDestinationSelected: (index) => shell.goBranch(
-            index,
-            initialLocation: index == shell.currentIndex,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.card),
           ),
-          destinations: [
-            for (final tab in AppTab.values)
-              NavigationDestination(
-                icon: icon(tab, tab.icon),
-                selectedIcon: icon(tab, tab.selectedIcon),
-                label: tab.label,
-              ),
-          ],
+          child: NavigationBar(
+            selectedIndex: shell.currentIndex,
+            animationDuration: context.motion(AppMotion.standard),
+            onDestinationSelected: (index) => shell.goBranch(
+              index,
+              initialLocation: index == shell.currentIndex,
+            ),
+            destinations: [
+              for (final tab in AppTab.values)
+                NavigationDestination(
+                  icon: icon(tab, tab.icon),
+                  selectedIcon: icon(tab, tab.selectedIcon),
+                  label: tab.label,
+                ),
+            ],
+          ),
         ),
       ),
     );

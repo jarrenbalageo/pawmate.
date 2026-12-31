@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/app_spacing.dart';
 import '../../../core/widgets/app_status.dart';
 import '../domain/pet.dart';
 
@@ -83,7 +84,13 @@ extension PetModeUi on PetMode {
   AppTone get tone => switch (this) {
     PetMode.breeding => AppTone.brand,
     PetMode.playdate => AppTone.accent,
-    PetMode.companion => AppTone.neutral,
+    PetMode.companion => AppTone.warm,
+  };
+
+  ModeStyle get style => switch (this) {
+    PetMode.breeding => ModeStyle.calm,
+    PetMode.playdate => ModeStyle.lively,
+    PetMode.companion => ModeStyle.warm,
   };
 }
 

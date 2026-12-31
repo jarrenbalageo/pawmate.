@@ -60,9 +60,22 @@ class PrivateImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final placeholder = ColoredBox(
-      color: AppColors.surfaceMuted,
+      color: AppColors.sandSoft,
       child: Center(
-        child: Icon(fallback, color: AppColors.textSecondaryStrong),
+        child: FractionallySizedBox(
+          widthFactor: 0.4,
+          heightFactor: 0.4,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 64, maxHeight: 64),
+              child: SizedBox.expand(
+                child: FittedBox(
+                  child: Icon(fallback, color: AppColors.sandInk),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
     final cache = context

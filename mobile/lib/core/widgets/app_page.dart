@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/theme/app_typography.dart';
 
@@ -30,19 +31,28 @@ class AppPage extends StatelessWidget {
       appBar: showAppBar ? AppBar(actions: appBarActions) : null,
       bottomNavigationBar: bottomBar == null
           ? null
-          : SafeArea(
-              child: Center(
-                heightFactor: 1,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSpacing.maxContentWidth,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.page,
-                      vertical: AppSpacing.sm,
+          : DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.card),
+                ),
+                boxShadow: AppElevation.floating,
+              ),
+              child: SafeArea(
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSpacing.maxContentWidth,
                     ),
-                    child: bottomBar,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.page,
+                        vertical: AppSpacing.smd,
+                      ),
+                      child: bottomBar,
+                    ),
                   ),
                 ),
               ),

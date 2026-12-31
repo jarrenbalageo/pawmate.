@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/media/private_image.dart';
@@ -24,13 +23,17 @@ class MyPetsPage extends StatelessWidget {
       builder: (context, state) {
         final pets = state.pets;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('My Pets'),
+          appBar: TabHeader(
+            'My Pets',
             actions: [
               if (pets != null && pets.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: TextButton.icon(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
                     onPressed: () => context.push(AppRoutes.newPet),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Add pet'),
@@ -61,7 +64,12 @@ class MyPetsPage extends StatelessWidget {
                   ),
                   child: ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(AppSpacing.page),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.smd,
+                      AppSpacing.page,
+                      AppSpacing.lg,
+                    ),
                     itemCount: pets.length,
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: AppSpacing.md),
@@ -96,42 +104,52 @@ class _PetCard extends StatelessWidget {
         children: [
           InkWell(
             onTap: () => context.push(AppRoutes.pet(pet.id)),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                    child: SizedBox.square(
-                      dimension: 88,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.button),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
                       child: PrivateImage(
-                        path: pet.photos.firstOrNull?.thumbnailUrl,
+                        path: pet.photos.firstOrNull?.url,
                         label: 'Photo of ${pet.name}',
                         fallback: Icons.pets_outlined,
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpacing.xs,
-                      children: [
-                        Text(pet.name, style: AppTypography.h3),
-                        if (summary.isNotEmpty)
-                          Text(
-                            summary,
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    spacing: AppSpacing.sm,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpacing.xs,
+                          children: [
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.xs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(pet.name, style: AppTypography.h2),
+                                PetStatusChip(pet.status),
+                              ],
                             ),
-                          ),
-                        PetStatusChip(pet.status),
-                      ],
-                    ),
+                            if (summary.isNotEmpty)
+                              Text(summary, style: AppTypography.mutedSmall),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
                   ),
-                  const Icon(Icons.chevron_right_rounded),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -146,6 +164,7 @@ class _PetCard extends StatelessWidget {
               spacing: AppSpacing.sm,
               children: [
                 PetCompleteness(pet),
+                if (pet.modes.isNotEmpty) const Divider(),
                 PetModeToggles(pet: pet, busy: busy),
                 if (pet.status != PetStatus.suspended)
                   Wrap(

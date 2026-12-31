@@ -28,7 +28,11 @@ enum AppTone {
     AppColors.dangerText,
     Icons.error_outline_rounded,
   ),
-  info(AppColors.infoSoft, AppColors.infoText, Icons.info_outline_rounded);
+  info(AppColors.infoSoft, AppColors.infoText, Icons.info_outline_rounded),
+  warm(AppColors.sandSoft, AppColors.sandInk, Icons.circle_outlined),
+
+  /// Reserved for professionally verified facts.
+  verified(AppColors.primary, AppColors.surface, Icons.verified_rounded);
 
   const AppTone(this.background, this.foreground, this.icon);
 
@@ -55,9 +59,12 @@ class AppStatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: tone.background,
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: tone == AppTone.neutral
+            ? Border.all(color: AppColors.border)
+            : null,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -66,7 +73,10 @@ class AppStatusChip extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                style: AppTypography.caption.copyWith(color: tone.foreground),
+                style: AppTypography.caption.copyWith(
+                  color: tone.foreground,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -116,10 +126,13 @@ class AppBanner extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: tone.background,
-          borderRadius: BorderRadius.circular(AppRadius.input),
+          borderRadius: BorderRadius.circular(AppRadius.button),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 14,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -139,4 +152,22 @@ class AppBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Icon on a soft rounded tile, used to lead list rows.
+class IconTile extends StatelessWidget {
+  const IconTile(this.icon, {super.key, this.tone = AppTone.brand});
+  final IconData icon;
+  final AppTone tone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: tone.background,
+      borderRadius: BorderRadius.circular(AppRadius.input),
+    ),
+    child: Icon(icon, size: 20, color: tone.foreground),
+  );
 }

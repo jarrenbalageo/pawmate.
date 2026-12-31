@@ -76,14 +76,19 @@ class WelcomePage extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: const Text(AppBrand.tagline, style: AppTypography.display),
+            child: Text(
+              AppBrand.tagline,
+              style: AppTypography.display.copyWith(
+                color: AppColors.primaryDark,
+              ),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Discover potential breeding partners, playmates, and companions '
             'for your pet, with clear health and profile information to '
             'guide each decision.',
-            style: AppTypography.body.copyWith(color: AppColors.textSecondary),
+            style: AppTypography.muted,
           ),
         ],
       ),
