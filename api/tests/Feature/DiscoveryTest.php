@@ -7,11 +7,15 @@ use App\Models\Pet;
 use App\Models\User;
 use App\Models\Verification;
 use App\Notifications\DataExport;
+use App\Notifications\UrgentReport;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -554,12 +558,174 @@ class DiscoveryTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles('health'));
     }
 
+    private function staff(string $role): array
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => $role])->save();
+        $this->app['auth']->forgetGuards();
+        $token = $this->postJson(self::API.'/admin/login', ['email' => $user->email, 'password' => 'password'])->assertOk()->json('data.token');
+
+        return ['Authorization' => "Bearer {$token}"];
+    }
+
+    private function admin(array $as, string $method, string $path, array $body = [])
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->json($method, self::API.'/admin'.$path, $body, $as);
+    }
+
+    public function test_admin_access_is_limited_by_role(): void
+    {
+        $owner = $this->owner();
+        $this->postJson(self::API.'/admin/login', ['email' => $owner->email, 'password' => 'password'])->assertUnauthorized();
+        $this->artisan('staff:role', ['email' => $owner->email, 'role' => 'admin'])->assertSuccessful();
+        $this->admin(['Authorization' => 'Bearer '.$owner->createToken('mobile')->plainTextToken], 'GET', '/me')->assertUnauthorized();
+
+        $reviewer = $this->staff('reviewer');
+        $this->admin($reviewer, 'GET', '/overview')->assertExactJson(['data' => ['pending_verifications' => 0]]);
+        $this->admin($reviewer, 'GET', '/reports')->assertForbidden();
+        $moderator = $this->staff('moderator');
+        $this->admin($moderator, 'GET', '/verifications')->assertForbidden();
+        $this->admin($moderator, 'GET', '/audit-logs')->assertForbidden();
+        $this->admin($moderator, 'PATCH', "/accounts/{$owner->id}", ['action' => 'ban_account', 'reason' => 'x'])->assertForbidden();
+
+        $this->admin($this->staff('admin'), 'GET', '/audit-logs?status=staff&q=role')->assertJsonPath('meta.total', 1);
+        $this->admin($reviewer, 'POST', '/logout')->assertNoContent();
+        $this->admin($reviewer, 'GET', '/me')->assertUnauthorized();
+        $this->travel(9)->hours();
+        $this->admin($moderator, 'GET', '/me')->assertUnauthorized();
+    }
+
+    public function test_admin_moderation(): void
+    {
+        [$a, $b, $id] = $this->matched();
+        $report = $this->reportOn('match', $id, ['reason' => 'animal_abuse'])->json('data.id');
+        $photo = $a->photos()->create(['path' => 'a.jpg']);
+        $as = $this->staff('moderator');
+        $do = fn (string $path, string $action) => $this->admin($as, 'PATCH', $path, ['action' => $action, 'reason' => 'Checked.']);
+
+        $this->admin($as, 'GET', '/overview')->assertJsonPath('data.urgent_reports', 1)->assertJsonPath('data.pending_photos', 1);
+        $this->admin($as, 'GET', '/reports?status=urgent&q=sam')->assertJsonPath('data.0.id', $report);
+        $this->admin($as, 'PATCH', "/reports/{$report}", ['action' => 'dismiss'])->assertUnprocessable();
+        $do("/reports/{$report}", 'suspend_pet')->assertOk()->assertJsonPath('data.actions', ['restore'])->assertJsonPath('data.history.0.action', 'suspend_pet');
+        $do("/pets/{$a->id}", 'restore')->assertJsonPath('data.status', 'paused');
+        $this->admin($as, 'GET', "/reports/{$report}")->assertJsonPath('data.actions', []);
+
+        $this->admin($as, 'GET', '/accounts?q='.$a->owner->email)->assertJsonPath('meta.total', 1);
+        $do("/accounts/{$a->owner_id}", 'suspend_account')->assertJsonPath('data.status', 'suspended');
+        $do("/accounts/{$a->owner_id}", 'suspend_account')->assertConflict();
+        $this->admin($as, 'GET', '/pets?status=paused')->assertJsonPath('data.0.id', $a->id);
+
+        $this->admin($as, 'GET', '/photos?status=pending')->assertJsonPath('data.0.pet.id', $a->id);
+        $do("/photos/{$photo->id}", 'approve_photo')->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.approve_photo', 'subject_id' => $photo->id]);
+    }
+
+    public function test_admin_verification(): void
+    {
+        $pet = $this->mine();
+        $record = $pet->healthRecords()->create(['record_type' => 'vaccination', 'name' => 'Rabies']);
+        $this->upload($record->id)->assertCreated();
+        $this->postJson(self::API."/pets/{$pet->id}/verification-requests", ['health_record_id' => $record->id])->assertCreated();
+        $as = $this->staff('reviewer');
+
+        $url = '/verifications/'.$this->admin($as, 'GET', '/verifications?status=open&q=rab')->assertOk()->json('data.0.id');
+        $doc = $this->admin($as, 'GET', $url)->assertJsonPath('data.actions', ['verified', 'rejected'])->json('data.documents.0.url');
+        $this->admin($as, 'GET', $doc)->assertOk();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'verification.document_viewed']);
+
+        $this->admin($as, 'PATCH', $url, ['action' => 'verified', 'reason' => 'Matches.', 'expires' => today()->addYear()->toDateString()])
+            ->assertOk()->assertJsonPath('data.actions', ['revoked']);
+        $this->admin($as, 'GET', '/verifications?status=verified')->assertJsonPath('meta.total', 1);
+
+        $pet->owner->consents()->where('type', 'health_records')->update(['withdrawn_at' => now()]);
+        $this->admin($as, 'GET', $url)->assertJsonPath('data.documents', []);
+        $this->admin($as, 'GET', $doc)->assertNotFound();
+    }
+
+    private function staffUser(string $role, string $status = 'active'): User
+    {
+        $user = User::factory()->create()->forceFill(['role' => $role, 'status' => $status]);
+        $user->save();
+
+        return $user;
+    }
+
+    public function test_urgent_reports_alert_uninvolved_staff(): void
+    {
+        Notification::fake();
+        $moderator = $this->staffUser('moderator');
+        $admin = $this->staffUser('admin');
+        $this->staffUser('reviewer');
+        $this->staffUser('moderator', 'suspended');
+        $other = $this->pet('Secretname');
+        $other->owner->forceFill(['role' => 'moderator'])->save();
+        $this->mine()->owner->forceFill(['role' => 'admin'])->save();
+
+        $this->reportOn('pet', $this->pet('Calm')->id)->assertCreated();
+        Notification::assertNothingSent();
+
+        $id = $this->reportOn('pet', $other->id, ['reason' => 'animal_abuse', 'details' => 'Private details'])->assertCreated()->json('data.id');
+        $this->reportOn('pet', $other->id, ['reason' => 'animal_abuse'])->assertOk();
+        Notification::assertSentTimes(UrgentReport::class, 2);
+        Notification::assertSentTo([$moderator, $admin], UrgentReport::class, function (UrgentReport $n) use ($id, $admin) {
+            $mail = $n->toMail($admin);
+            $text = $mail->subject.implode(' ', $mail->introLines);
+
+            return str_ends_with($mail->actionUrl, "/open/{$id}") && ! str_contains($text, 'Secretname') && ! str_contains($text, 'Private');
+        });
+    }
+
+    public function test_failed_alert_keeps_the_report(): void
+    {
+        $this->staffUser('moderator');
+        $other = $this->pet('Other');
+        $this->mine();
+        Event::listen(NotificationSending::class, fn () => throw new \RuntimeException('Mail is down'));
+        Log::spy();
+
+        $this->reportOn('pet', $other->id, ['reason' => 'animal_abuse'])->assertCreated();
+        $this->assertDatabaseCount('reports', 1);
+        Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_owners_hear_about_review_decisions(): void
+    {
+        $pet = $this->mine();
+        $record = $pet->healthRecords()->create(['record_type' => 'vaccination', 'name' => 'Rabies']);
+        $this->upload($record->id)->assertCreated();
+        $this->postJson(self::API."/pets/{$pet->id}/verification-requests", ['health_record_id' => $record->id])->assertCreated();
+        $reviewer = $this->staffUser('reviewer');
+        $alerts = fn () => $this->getJson(self::API.'/notifications')->assertOk();
+
+        $this->review('verified', $reviewer)->assertSuccessful();
+        $res = $alerts()->assertJsonPath('data.alerts.0.type', 'review_decided')
+            ->assertJsonPath('data.alerts.0.pet_id', $pet->id)->assertJsonPath('data.alerts.0.record_id', $record->id);
+        $this->assertStringNotContainsString('Rabies', $res->getContent());
+        $this->assertStringNotContainsString('Checked the document', $res->getContent());
+        $this->postJson(self::API.'/notifications/read')->assertNoContent();
+
+        $as = $this->staff('reviewer');
+        $this->admin($as, 'PATCH', '/verifications/'.Verification::value('id'), ['action' => 'revoked', 'reason' => 'Wrong pet.'])->assertOk();
+        $this->app['auth']->forgetGuards();
+        Sanctum::actingAs($pet->owner);
+        $alerts()->assertJsonCount(1, 'data.alerts');
+
+        $this->deleteJson(self::API."/pets/{$pet->id}/health-records/{$record->id}")->assertOk();
+        $alerts()->assertJsonCount(0, 'data.alerts');
+    }
+
     public function test_demo_seeder_is_idempotent(): void
     {
         $this->seed(DemoSeeder::class);
         $count = Pet::count();
         $this->seed(DemoSeeder::class);
         $this->assertSame($count, Pet::count());
+        $this->assertDatabaseCount('reports', 3);
+        $this->assertSame(3, DB::table('pet_photos')->where('moderation_status', 'pending')->count());
+        $this->assertSame(3, Verification::whereIn('status', Verification::OPEN)->count());
+        $this->assertSame(1, Verification::where('status', 'verified')->count());
 
         $demo = User::where('email', 'demo@example.com')->first();
         Sanctum::actingAs($demo);

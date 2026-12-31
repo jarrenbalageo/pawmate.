@@ -34,22 +34,19 @@ abstract class Conversation with _$Conversation {
   }) = _Conversation;
 }
 
-enum AlertKind { newMatch, newMessage }
+enum AlertKind { newMatch, newMessage, reviewDecided }
 
-typedef AlertTarget = ({AlertKind kind, String matchId});
+/// [id] is a match, or a health record of [petId] for review decisions.
+typedef AlertTarget = ({AlertKind kind, String id, String? petId});
 
 @freezed
 abstract class ActivityAlert with _$ActivityAlert {
-  const ActivityAlert._();
   const factory ActivityAlert({
     required String id,
-    required AlertKind kind,
-    required String matchId,
+    required AlertTarget target,
     required String title,
     required String body,
   }) = _ActivityAlert;
-
-  AlertTarget get target => (kind: kind, matchId: matchId);
 }
 
 typedef ConversationPage = ({List<Conversation> conversations, bool hasMore});

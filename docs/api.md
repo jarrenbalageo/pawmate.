@@ -4,7 +4,7 @@ Base path `/api/v1`. Send `Accept: application/json` and, when signed in, `Autho
 
 ## Conventions
 - Success: `{ "data": ... }` or `204` with no body.
-- Lists are paginated: `{ "data": [...], "current_page", "last_page", "per_page", "total" }`.
+- Lists are paginated: `{ "data": [...], "current_page", "last_page", "per_page", "total" }`. Admin lists use their own shape.
 - Error: `{ "error": { "code", "message", "fields": { "field": "message" }, "request_id" } }`.
 - Every response has an `X-Request-Id` header.
 - IDs are UUIDs, except species and breeds. Ownership always comes from the token.
@@ -86,7 +86,7 @@ Same access rules as pets. Every route returns the `pet`, except document downlo
 - Changing a record's details or documents resets verification. Changing `share_summary` does not.
 - `share_summary` defaults to false. Candidates show only `id`, `record_type`, `name`, `recorded_on`, and `source`, which is `owner_provided` after a rejection or revocation.
 - Everything except viewing, deleting, and unsharing needs `health_records` consent. Withdrawing it unshares all records and cancels open requests.
-- Decisions are made with `php artisan verification:review` (see the README).
+- Reviewers decide through the [admin routes](#admin) or `php artisan verification:review`.
 
 ### Discovery
 Requires `account:consented`.
@@ -133,6 +133,7 @@ Requires `account:consented`. Conversations are addressed by match id and return
 - `message` is `{ id, client_id, body, mine, read, sent_at }`. `client_id` is null on received messages. `before` takes a message id.
 - Sending is limited to 30 messages a minute.
 - An alert is `{ id, type, match_id, title, body, created_at }`. `type` is `new_match` or `new_message`. Push notifications carry `type` and `match_id`.
+- A `review_decided` alert carries `pet_id` and `record_id` in place of `match_id`, in push too. It is sent when a record is verified, rejected, or revoked, and its text names neither the record nor the outcome.
 - `token` is the device's Firebase Installation ID. It belongs to the session that registered it and is removed on logout.
 
 ### Safety and account
@@ -147,12 +148,33 @@ Reporting and blocking require `account:consented`. `subject_type` and `subject_
 | POST | `/me/export` | | 204, emails a JSON file. Requires `account:verified` |
 | DELETE | `/me` | `password` | 204. Works before verification or consent |
 
-- `reason` is `animal_abuse`, `harassment`, `scam`, `fake_profile`, `inappropriate`, `spam`, or `other`. `animal_abuse` is urgent. Reports are limited to 20 an hour.
+- `reason` is `animal_abuse`, `harassment`, `scam`, `fake_profile`, `inappropriate`, `spam`, or `other`. `animal_abuse` is urgent and emails active moderators and admins. Reports are limited to 20 an hour.
 - Only visible pets, the user's own matches, and messages they received can be reported.
 - Blocking ends every match between the two owners. Unblocking doesn't restore them.
-- Moderators act with `php artisan reports:review` (see the README).
+- Moderators act through the [admin routes](#admin) or `php artisan reports:review`.
 
-## Planned
-All of these require a verified email and current consents (`account:consented`). Request shapes are settled in each phase.
+### Admin
+These require a token from `/admin/login`. Tokens from `/auth/login` get 401, and a role without the permission gets 403. Moderators have `moderate`, reviewers have `verify`, and admins have both plus `audit`.
 
-- **Admin:** `GET /admin/reports`, `PATCH /admin/reports/{report}`, `GET /admin/verifications`, `PATCH /admin/verifications/{verification}`, `GET /admin/audit-logs`
+| Method | Path | Permission | `status` filter | `action` values |
+|---|---|---|---|---|
+| POST | `/admin/login` | | | |
+| POST | `/admin/logout` | any | | |
+| GET | `/admin/me` | any | | |
+| GET | `/admin/overview` | any | | |
+| GET, PATCH | `/admin/reports[/{report}]` | `moderate` | `open`, `urgent`, `resolved`, `dismissed` | `dismiss`, `suspend_pet`, `suspend_account`, `ban_account`, `restore` |
+| GET, PATCH | `/admin/accounts[/{account}]` | `moderate` | `active`, `suspended`, `banned` | `suspend_account`, `ban_account`, `restore` |
+| GET, PATCH | `/admin/pets[/{pet}]` | `moderate` | `draft`, `active`, `paused`, `suspended` | `suspend_pet`, `restore` |
+| GET, PATCH | `/admin/photos[/{photo}]` | `moderate` | `pending`, `approved`, `rejected` | `approve_photo`, `reject_photo` |
+| GET | `/admin/photos/{photo}/file?size=thumb` | `moderate` | | |
+| GET, PATCH | `/admin/verifications[/{verification}]` | `verify` | `open`, `verified`, `rejected`, `revoked`, `expired` | `verified`, `rejected`, `revoked` |
+| GET | `/admin/verifications/{verification}/documents/{document}` | `verify` | | |
+| GET | `/admin/audit-logs` | `audit` | `moderation`, `verification`, `staff`, `account` | |
+
+- Login takes `email` and `password` and returns `{ token, expires_at, user }`. The token lasts 8 hours. `user` is `{ id, email, role, permissions }`.
+- `/admin/overview` returns only the counts the role can see: `urgent_reports`, `open_reports`, `pending_photos`, `pending_verifications`.
+- Lists take `q`, `status`, and `page` and return `{ "data": [...], "meta": { "page", "last_page", "total" } }`.
+- Details and photos include `actions`, the ones available now. A single photo has no GET route. File URLs are relative to `/admin`.
+- Every PATCH takes `action` and `reason` (up to 1000 characters) and returns the updated item. Approving a verification also takes `expires?` (`Y-m-d`, after today).
+- Documents are available only for a record's latest request while the owner consents. Each view is logged.
+- Error codes: `forbidden`, `report_closed`, `action_unavailable`, `verification_closed`, `health_consent_required`.

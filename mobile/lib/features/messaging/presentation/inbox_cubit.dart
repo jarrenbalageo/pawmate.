@@ -112,7 +112,7 @@ class InboxCubit extends Cubit<InboxState> {
       final unread = {...value.unread}..remove(_openChat);
       final fresh = value.alerts.where((a) => _seen.add(a.id)).toList();
       final changed = fresh.isNotEmpty || !mapEquals(unread, state.unread);
-      final shown = fresh.where((a) => a.matchId != _openChat).firstOrNull;
+      final shown = fresh.where((a) => a.target.id != _openChat).firstOrNull;
       emit(state.copyWith(unread: unread, alert: shown ?? state.alert));
       if (value.alerts.isNotEmpty) {
         _repository.dismissAlerts([for (final a in value.alerts) a.id]);
@@ -127,7 +127,7 @@ class InboxCubit extends Cubit<InboxState> {
 
   void chatOpened(String matchId) {
     _openChat = matchId;
-    if (state.alert?.matchId == matchId) dismissAlert();
+    if (state.alert?.target.id == matchId) dismissAlert();
   }
 
   void chatClosed(String matchId) {

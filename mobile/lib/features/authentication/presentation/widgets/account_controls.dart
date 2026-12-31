@@ -49,7 +49,10 @@ class _ExportDataTileState extends State<ExportDataTile> {
     trailing: _busy
         ? const SizedBox.square(
             dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              semanticsLabel: 'In progress',
+            ),
           )
         : null,
     onTap: _export,

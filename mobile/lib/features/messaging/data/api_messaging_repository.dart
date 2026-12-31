@@ -63,8 +63,7 @@ class ApiMessagingRepository implements MessagingRepository {
           if (alertTargetFrom(a) case final t?)
             ActivityAlert(
               id: a['id'] as String,
-              kind: t.kind,
-              matchId: t.matchId,
+              target: t,
               title: a['title'] as String,
               body: a['body'] as String,
             ),
@@ -96,11 +95,23 @@ ChatMessage _message(Json j) => ChatMessage(
 );
 
 AlertTarget? alertTargetFrom(Map<String, dynamic> data) {
+  if (data['type'] == 'review_decided') {
+    return switch ((data['pet_id'], data['record_id'])) {
+      (final String pet, final String record) => (
+        kind: AlertKind.reviewDecided,
+        id: record,
+        petId: pet,
+      ),
+      _ => null,
+    };
+  }
   final kind = switch (data['type']) {
     'new_match' => AlertKind.newMatch,
     'new_message' => AlertKind.newMessage,
     _ => null,
   };
   final id = data['match_id'];
-  return kind == null || id is! String ? null : (kind: kind, matchId: id);
+  return kind == null || id is! String
+      ? null
+      : (kind: kind, id: id, petId: null);
 }

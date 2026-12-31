@@ -7,7 +7,9 @@ use App\Models\HealthRecordDocument;
 use App\Models\Pet;
 use App\Models\User;
 use App\Models\Verification;
+use App\Notifications\ReviewDecided;
 use App\Support\ApiException;
+use App\Support\Audit;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +104,10 @@ class VerificationService
                 'verification_id' => $verification->id, 'evidence' => $evidence, 'expires_at' => $expires?->toIso8601String(),
             ]);
         });
+
+        if ($owner->isActive() && $owner->hasConsent('health_records')) {
+            $owner->notify(new ReviewDecided($verification->pet_id, $verification->health_record_id));
+        }
     }
 
     /** @return list<string> */
@@ -125,9 +131,6 @@ class VerificationService
 
     private function audit(?string $actorId, string $action, string $recordId, ?string $reason, array $metadata = []): void
     {
-        DB::table('audit_logs')->insert([
-            'actor_id' => $actorId, 'action' => $action, 'subject_type' => 'health_record',
-            'subject_id' => $recordId, 'reason' => $reason, 'metadata' => json_encode((object) $metadata),
-        ]);
+        Audit::log($actorId, $action, 'health_record', $recordId, $reason, $metadata);
     }
 }

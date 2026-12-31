@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawmate/core/errors/failure.dart';
+import 'package:pawmate/features/messaging/data/api_messaging_repository.dart';
 import 'package:pawmate/features/messaging/domain/messaging.dart';
 import 'package:pawmate/features/messaging/presentation/chat_cubit.dart';
 import 'package:pawmate/features/messaging/presentation/inbox_cubit.dart';
@@ -129,8 +130,7 @@ void main() {
       ..alerts.add(
         const ActivityAlert(
           id: 'a1',
-          kind: AlertKind.newMessage,
-          matchId: id,
+          target: (kind: AlertKind.newMessage, id: id, petId: null),
           title: 'New message',
           body: 'Luna’s owner sent you a message.',
         ),
@@ -141,9 +141,71 @@ void main() {
     expect(find.text('Ping'), findsOneWidget);
     await goBack(tester);
 
-    push.openEvents.add((kind: AlertKind.newMatch, matchId: id));
+    push.openEvents.add((kind: AlertKind.newMatch, id: id, petId: null));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'Message'), findsOneWidget);
+  });
+
+  testWidgets('review alerts refresh and open the record', (tester) async {
+    const target = (kind: AlertKind.reviewDecided, id: 'r1', petId: 'p1');
+    expect(
+      alertTargetFrom({
+        'type': 'review_decided',
+        'pet_id': 'p1',
+        'record_id': 'r1',
+      }),
+      target,
+    );
+    expect(alertTargetFrom({'type': 'review_decided'}), isNull);
+
+    const record = HealthRecord(
+      id: 'r1',
+      type: 'vaccination',
+      name: 'Rabies',
+      source: 'document_uploaded',
+      verification: 'submitted',
+      documents: [(id: 'd1', url: '/d1')],
+    );
+    final pets = FakePetRepository([
+      completePet.copyWith(healthRecords: [record]),
+    ]);
+    final repo = FakeMessagingRepository();
+    final push = FakePush();
+    await pumpApp(
+      tester,
+      repo: FakeAuthRepository(user: testUser),
+      pets: pets,
+      messaging: repo,
+      push: push,
+    );
+
+    push.openEvents.add(target);
+    await tester.pumpAndSettle();
+    expect(find.text('Verification pending'), findsOneWidget);
+
+    pets.pets['p1'] = completePet.copyWith(
+      healthRecords: [record.copyWith(verification: 'rejected')],
+    );
+    void alert(String id) => repo.alerts.add(
+      ActivityAlert(
+        id: id,
+        target: target,
+        title: 'Review update',
+        body: 'Open the app to see the result.',
+      ),
+    );
+    alert('a1');
+    await tick(tester, InboxCubit.pollInterval);
+    expect(find.text('Verification pending'), findsNothing);
+
+    await tapOn(tester, find.bySemanticsLabel('Dismiss'));
+    await goBack(tester);
+    expect(find.text('Rabies'), findsNothing);
+    alert('a2');
+    await tick(tester, InboxCubit.pollInterval);
+    await tapOn(tester, find.text('Review update'));
+    expect(find.text('Review update'), findsNothing);
+    expect(find.text('Rabies'), findsWidgets);
   });
 
   testWidgets('Say hello opens the chat', (tester) async {
