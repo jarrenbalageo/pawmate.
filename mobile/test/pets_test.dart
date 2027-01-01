@@ -182,6 +182,7 @@ void main() {
       pets: pets,
     );
 
+    await tapOn(tester, find.text('Bantay'));
     await tapOn(tester, find.byType(Switch).first);
     expect(pets.pets['p1']!.modes.map((m) => m.isActive), [false, true]);
 
@@ -190,7 +191,6 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
 
-    await tapOn(tester, find.text('Bantay'));
     await tapOn(tester, find.text('Edit profile'));
     await enterAll(tester, ['Bantay Jr']);
     await tapOn(tester, find.text('Save and exit'));

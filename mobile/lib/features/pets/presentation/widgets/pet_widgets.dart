@@ -14,6 +14,42 @@ import '../../domain/pet.dart';
 import '../bloc/pets_cubit.dart';
 import '../pet_labels.dart';
 
+String petHeroTag(String petId) => 'pet-hero-$petId';
+
+/// Deterministic soft-tinted palette shared between My Pets cards and the Hero detail banner.
+typedef PetCardPalette = ({Color surface, Color border, Color watermark});
+
+const _petPalettes = <PetCardPalette>[
+  (
+    surface: Color(0xFFF3E2C5),
+    border: Color(0xFFE7CCA0),
+    watermark: Color(0x2EC89B5B),
+  ),
+  (
+    surface: Color(0xFFD5E9DF),
+    border: Color(0xFFB5DAC8),
+    watermark: Color(0x2B246B55),
+  ),
+  (
+    surface: Color(0xFFFCE0D4),
+    border: Color(0xFFF4C0AA),
+    watermark: Color(0x2BE0704A),
+  ),
+  (
+    surface: Color(0xFFDCE9F4),
+    border: Color(0xFFBCD4E8),
+    watermark: Color(0x2B376D9A),
+  ),
+];
+
+PetCardPalette petPaletteFor(String petId) {
+  var hash = 0;
+  for (final code in petId.codeUnits) {
+    hash = (hash * 31 + code) & 0x7FFFFFFF;
+  }
+  return _petPalettes[hash % _petPalettes.length];
+}
+
 class PetStatusChip extends StatelessWidget {
   const PetStatusChip(this.status, {super.key});
   final PetStatus status;

@@ -6,6 +6,7 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/accessibility/reduced_motion.dart';
 import '../../../../core/media/private_image.dart';
 import '../../../../core/widgets/app_state_views.dart';
 import '../../../../core/widgets/app_surfaces.dart';
@@ -24,24 +25,7 @@ class MyPetsPage extends StatelessWidget {
       builder: (context, state) {
         final pets = state.pets;
         return Scaffold(
-          appBar: TabHeader(
-            'My Pets',
-            actions: [
-              if (pets != null && pets.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    onPressed: () => context.push(AppRoutes.newPet),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add pet'),
-                  ),
-                ),
-            ],
-          ),
+          appBar: const TabHeader('My Pets'),
           body: switch (state) {
             PetsState(loadFailure: final failure?) => AppErrorState(
               failure: failure,
@@ -56,33 +40,7 @@ class MyPetsPage extends StatelessWidget {
               actionLabel: 'Add a pet',
               onAction: () => context.push(AppRoutes.newPet),
             ),
-            _ => RefreshIndicator(
-              onRefresh: cubit.load,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSpacing.maxContentWidth,
-                  ),
-                  child: ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.page,
-                      AppSpacing.smd,
-                      AppSpacing.page,
-                      AppSpacing.lg,
-                    ),
-                    itemCount: pets.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: AppSpacing.md),
-                    itemBuilder: (_, i) => _PetCard(
-                      key: ValueKey(pets[i].id),
-                      pet: pets[i],
-                      busy: state.busy.contains(pets[i].id),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _ => _PetGrid(pets: pets, onRefresh: cubit.load),
           },
         );
       },
@@ -90,120 +48,340 @@ class MyPetsPage extends StatelessWidget {
   }
 }
 
-class _PetCard extends StatelessWidget {
-  const _PetCard({super.key, required this.pet, required this.busy});
-  final Pet pet;
-  final bool busy;
+class _PetGrid extends StatelessWidget {
+  const _PetGrid({required this.pets, required this.onRefresh});
+
+  final List<Pet> pets;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final summary = petSummary(pet);
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => context.push(AppRoutes.pet(pet.id)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.tile),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: PrivateImage(
-                        path: pet.photos.firstOrNull?.url,
-                        label: 'Photo of ${pet.name}',
-                        fallback: Icons.pets_outlined,
+    final largeText = context.largeText;
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = largeText || constraints.maxWidth < 310 ? 1 : 2;
+              return GridView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.smd,
+                  AppSpacing.page,
+                  112,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  mainAxisExtent: largeText ? 310 : 250,
+                ),
+                itemCount: pets.length + 1,
+                itemBuilder: (context, i) => i < pets.length
+                    ? _PetGridCard(
+                        key: ValueKey(pets[i].id),
+                        pet: pets[i],
+                      )
+                    : _AddPetTile(
+                        onTap: () => context.push(AppRoutes.newPet),
+                      ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PetGridCard extends StatelessWidget {
+  const _PetGridCard({super.key, required this.pet});
+
+  final Pet pet;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = petPaletteFor(pet.id);
+    final tags = _specTags(pet);
+    final photoUrl = pet.photos.firstOrNull?.url;
+
+    return Semantics(
+      button: true,
+      label: '${pet.name}, ${pet.status.label}',
+      child: Material(
+        color: palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: palette.border, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(AppRoutes.pet(pet.id)),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: CustomPaint(
+                    painter: _CardPawWatermark(palette.watermark),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Hero(
+                            tag: petHeroTag(pet.id),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(18),
+                              child: photoUrl == null
+                                  ? ColoredBox(
+                                      color: AppColors.surface.withValues(
+                                        alpha: 0.6,
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.pets_rounded,
+                                          size: 46,
+                                          color: AppColors.primaryDark
+                                              .withValues(alpha: 0.35),
+                                        ),
+                                      ),
+                                    )
+                                  : PrivateImage(
+                                      path: photoUrl,
+                                      label: 'Photo of ${pet.name}',
+                                      fallback: Icons.pets_outlined,
+                                    ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: _StatusPill(pet.status),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Row(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: AppSpacing.xs,
-                          children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 6,
+                        children: [
+                          Text(
+                            pet.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.h3.copyWith(
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (tags.isNotEmpty)
                             Wrap(
-                              spacing: AppSpacing.sm,
-                              runSpacing: AppSpacing.xs,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 5,
+                              runSpacing: 5,
                               children: [
-                                Text(pet.name, style: AppTypography.h2),
-                                PetStatusChip(pet.status),
+                                for (final tag in tags) _SpecChip(tag),
                               ],
                             ),
-                            if (summary.isNotEmpty)
-                              Text(summary, style: AppTypography.mutedSmall),
-                          ],
-                        ),
+                        ],
                       ),
-                      const Icon(Icons.chevron_right_rounded),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.sm,
-              children: [
-                PetCompleteness(pet),
-                if (pet.modes.isNotEmpty) const Divider(),
-                PetModeToggles(pet: pet, busy: busy),
-                if (pet.status != PetStatus.suspended)
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: AppColors.primarySoft,
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                        ),
-                        onPressed: () =>
-                            context.push(AppRoutes.editPet(pet.id)),
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Edit'),
-                      ),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: AppColors.primarySoft,
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                        ),
-                        onPressed: () => context.push(
-                          AppRoutes.editPet(pet.id, step: 'review'),
-                        ),
-                        icon: const Icon(
-                          Icons.medical_information_outlined,
-                          size: 18,
-                        ),
-                        label: const Text('Health records'),
-                      ),
-                    ],
-                  ),
-              ],
+        ),
+      ),
+    );
+  }
+
+  List<String> _specTags(Pet pet) {
+    final months = pet.ageInMonths(DateTime.now());
+    final shortAge = months == null
+        ? null
+        : months < 12
+        ? '${months}mo'
+        : months % 12 == 0
+        ? '${months ~/ 12}yr'
+        : '${months ~/ 12}yr ${months % 12}mo';
+    return [
+      if (pet.sex case final sex? when sex != 'unknown') petLabel(sex),
+      if (pet.size case final size?) petLabel(size),
+      ?shortAge,
+    ].take(3).toList();
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill(this.status);
+
+  final PetStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final dotColor = switch (status) {
+      PetStatus.active => AppColors.success,
+      PetStatus.draft => AppColors.warning,
+      PetStatus.paused => AppColors.controlBorder,
+      PetStatus.suspended => AppColors.danger,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.surface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+          Text(
+            status.label,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _SpecChip extends StatelessWidget {
+  const _SpecChip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.caption.copyWith(
+        color: AppColors.textPrimary,
+        fontWeight: FontWeight.w600,
+        fontSize: 11,
+      ),
+    ),
+  );
+}
+
+class _AddPetTile extends StatelessWidget {
+  const _AddPetTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Add pet',
+    child: Material(
+      color: AppColors.surfaceMuted,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: AppColors.border, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: AppSpacing.smd,
+          children: [
+            ExcludeSemantics(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    Icons.pets_rounded,
+                    size: 54,
+                    color: AppColors.primaryDark.withValues(alpha: 0.24),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 22,
+                      color: AppColors.surface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              'Add Pet',
+              style: AppTypography.body.copyWith(
+                color: AppColors.textSecondaryStrong,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _CardPawWatermark extends CustomPainter {
+  const _CardPawWatermark(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    canvas
+      ..save()
+      ..translate(size.width * 0.84, size.height * 0.84)
+      ..rotate(-0.32);
+    const r = 24.0;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: const Offset(0, r * 0.26),
+        width: r * 1.15,
+        height: r * 0.92,
+      ),
+      paint,
+    );
+    for (final (dx, dy) in [
+      (-0.58, -0.35),
+      (-0.2, -0.6),
+      (0.2, -0.6),
+      (0.58, -0.35),
+    ]) {
+      canvas.drawCircle(Offset(dx * r, dy * r), r * 0.23, paint);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CardPawWatermark old) => old.color != color;
 }
