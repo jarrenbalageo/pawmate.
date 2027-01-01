@@ -1,21 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
-import '../../../../app/theme/app_spacing.dart';
 
-typedef _Frame = ({
+typedef _Sticker = ({
   String asset,
   double x,
   double y,
   double width,
   double height,
   double angle,
-  double radius,
-  Color ring,
+  Color? tape,
   bool hero,
 });
 
-/// Editorial pet portrait collage rendered behind authentication forms.
+/// Scrapbook-style pet sticker collage rendered behind authentication forms.
 class AuthPetBackdrop extends StatelessWidget {
   const AuthPetBackdrop({
     super.key,
@@ -27,127 +25,117 @@ class AuthPetBackdrop extends StatelessWidget {
   final double height;
 
   static const _w = 390.0;
-  static const _h = 240.0;
+  static const _h = 244.0;
 
-  static const _registerFrames = <_Frame>[
+  static const _registerStickers = <_Sticker>[
     (
       asset: 'assets/images/welcome_1.jpg',
-      x: 42,
-      y: 148,
-      width: 94,
-      height: 114,
-      angle: -0.1,
-      radius: 47,
-      ring: AppColors.sand,
+      x: 44,
+      y: 158,
+      width: 96,
+      height: 106,
+      angle: -0.15,
+      tape: AppColors.sand,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_6.jpg',
-      x: 114,
-      y: 108,
-      width: 82,
-      height: 98,
-      angle: -0.05,
-      radius: 41,
-      ring: AppColors.accentTint,
+      x: 112,
+      y: 114,
+      width: 84,
+      height: 92,
+      angle: 0.08,
+      tape: null,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_3.jpg',
       x: 280,
-      y: 106,
-      width: 86,
-      height: 104,
-      angle: 0.06,
-      radius: 43,
-      ring: AppColors.sand,
+      y: 112,
+      width: 88,
+      height: 96,
+      angle: -0.09,
+      tape: AppColors.accentTint,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_5.jpg',
       x: 348,
-      y: 150,
-      width: 92,
-      height: 112,
-      angle: 0.1,
-      radius: 46,
-      ring: AppColors.primaryTint,
+      y: 158,
+      width: 94,
+      height: 104,
+      angle: 0.14,
+      tape: null,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_center.jpg',
-      x: 195,
-      y: 132,
-      width: 124,
-      height: 146,
-      angle: 0.0,
-      radius: 62,
-      ring: AppColors.accent,
+      x: 196,
+      y: 136,
+      width: 122,
+      height: 136,
+      angle: -0.03,
+      tape: AppColors.accent,
       hero: true,
     ),
   ];
 
-  static const _loginFrames = <_Frame>[
+  static const _loginStickers = <_Sticker>[
     (
       asset: 'assets/images/welcome_4.jpg',
       x: 44,
-      y: 148,
+      y: 158,
       width: 94,
-      height: 114,
-      angle: -0.1,
-      radius: 47,
-      ring: AppColors.accentTint,
+      height: 104,
+      angle: -0.14,
+      tape: AppColors.accentTint,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_2.jpg',
-      x: 116,
-      y: 106,
-      width: 80,
-      height: 96,
-      angle: -0.05,
-      radius: 40,
-      ring: AppColors.sand,
+      x: 114,
+      y: 112,
+      width: 84,
+      height: 92,
+      angle: 0.07,
+      tape: null,
       hero: false,
     ),
     (
-      asset: 'assets/images/welcome_8.jpg',
-      x: 278,
-      y: 108,
-      width: 82,
-      height: 98,
-      angle: 0.05,
-      radius: 41,
-      ring: AppColors.primaryTint,
+      asset: 'assets/images/welcome_1.jpg',
+      x: 280,
+      y: 114,
+      width: 86,
+      height: 94,
+      angle: -0.08,
+      tape: AppColors.sand,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_3.jpg',
       x: 348,
-      y: 148,
-      width: 94,
-      height: 114,
-      angle: 0.1,
-      radius: 47,
-      ring: AppColors.sand,
+      y: 158,
+      width: 96,
+      height: 106,
+      angle: 0.14,
+      tape: null,
       hero: false,
     ),
     (
       asset: 'assets/images/welcome_7.jpg',
-      x: 195,
-      y: 132,
-      width: 124,
-      height: 146,
-      angle: 0.0,
-      radius: 62,
-      ring: AppColors.accent,
+      x: 196,
+      y: 136,
+      width: 122,
+      height: 136,
+      angle: 0.03,
+      tape: AppColors.accent,
       hero: true,
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final frames = isRegister ? _registerFrames : _loginFrames;
+    final stickers = isRegister ? _registerStickers : _loginStickers;
     return ExcludeSemantics(
       child: ClipRect(
         child: SizedBox(
@@ -169,7 +157,7 @@ class AuthPetBackdrop extends StatelessWidget {
                   ),
                 ),
               ),
-              const CustomPaint(painter: _ArtisticPainter()),
+              const CustomPaint(painter: _BackdropPainter()),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: FittedBox(
@@ -179,23 +167,39 @@ class AuthPetBackdrop extends StatelessWidget {
                     height: _h,
                     child: Stack(
                       clipBehavior: Clip.none,
-                      children: [for (final f in frames) _frame(f)],
+                      children: [
+                        for (final s in stickers) _photoSticker(s),
+                        _decalSticker(
+                          left: 126,
+                          top: 162,
+                          angle: -0.18,
+                          color: AppColors.accent,
+                          icon: Icons.favorite_rounded,
+                        ),
+                        _decalSticker(
+                          left: 244,
+                          top: 156,
+                          angle: 0.2,
+                          color: AppColors.primary,
+                          icon: Icons.pets_rounded,
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-              // Soft bottom veil so portraits melt cleanly under the cream sheet.
+              // Gentle edge vignette so the collage blends cleanly into the top bar and sheet.
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0x33174B3B),
-                      Color(0x00174B3B),
-                      Color(0x55174B3B),
+                      Color(0x2E0F2A21),
+                      Color(0x000F2A21),
+                      Color(0x3D0F2A21),
                     ],
-                    stops: [0.0, 0.45, 1.0],
+                    stops: [0.0, 0.42, 1.0],
                   ),
                 ),
               ),
@@ -206,78 +210,132 @@ class AuthPetBackdrop extends StatelessWidget {
     );
   }
 
-  Widget _frame(_Frame f) {
-    final border = f.hero ? 3.5 : 2.5;
+  Widget _photoSticker(_Sticker s) {
+    final pad = s.hero ? 6.0 : 5.0;
+    final bottomPad = s.hero ? 14.0 : 11.0;
+    const outerRadius = 14.0;
+    const innerRadius = 9.0;
+
     return Positioned(
-      left: f.x - f.width / 2,
-      top: f.y - f.height / 2,
-      width: f.width,
-      height: f.height,
+      left: s.x - s.width / 2,
+      top: s.y - s.height / 2,
+      width: s.width,
+      height: s.height,
       child: Transform.rotate(
-        angle: f.angle,
-        child: Container(
-          padding: EdgeInsets.all(border),
-          decoration: BoxDecoration(
-            color: f.ring,
-            borderRadius: BorderRadius.circular(f.radius),
-            boxShadow: f.hero
-                ? AppElevation.floating
-                : const [
-                    BoxShadow(
-                      color: Color(0x330F2A21),
-                      blurRadius: 16,
-                      offset: Offset(0, 8),
+        angle: s.angle,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            Container(
+              padding: EdgeInsets.fromLTRB(pad, pad, pad, bottomPad),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(outerRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0x400F2A21),
+                    blurRadius: s.hero ? 18 : 12,
+                    offset: Offset(0, s.hero ? 8 : 5),
+                  ),
+                  const BoxShadow(
+                    color: Color(0x220F2A21),
+                    blurRadius: 3,
+                    offset: Offset(0, 1.5),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(innerRadius),
+                child: SizedBox.expand(
+                  child: Image.asset(
+                    s.asset,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => const ColoredBox(
+                      color: AppColors.primarySoft,
+                      child: Icon(
+                        Icons.pets_rounded,
+                        color: AppColors.primaryDark,
+                      ),
                     ),
-                  ],
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(f.radius - border),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(f.radius - border - 2),
-              child: Image.asset(
-                f.asset,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: AppColors.primarySoft,
-                  child: Icon(Icons.pets_rounded, color: AppColors.primaryDark),
+                  ),
                 ),
               ),
             ),
-          ),
+            if (s.tape != null)
+              Positioned(
+                top: -6,
+                child: Transform.rotate(
+                  angle: s.hero ? 0.05 : -0.06,
+                  child: Container(
+                    width: s.hero ? 42 : 30,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: s.tape!.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _decalSticker({
+    required double left,
+    required double top,
+    required double angle,
+    required Color color,
+    required IconData icon,
+  }) => Positioned(
+    left: left,
+    top: top,
+    child: Transform.rotate(
+      angle: angle,
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x330F2A21),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(3),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Icon(icon, size: 15, color: AppColors.surface),
+        ),
+      ),
+    ),
+  );
 }
 
-class _ArtisticPainter extends CustomPainter {
-  const _ArtisticPainter();
+class _BackdropPainter extends CustomPainter {
+  const _BackdropPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Organic botanical blobs behind the gallery frames.
     canvas.drawCircle(
       Offset(size.width * 0.14, size.height * 0.24),
       size.height * 0.48,
-      Paint()..color = AppColors.accent.withValues(alpha: 0.14),
+      Paint()..color = AppColors.accent.withValues(alpha: 0.13),
     );
     canvas.drawCircle(
       Offset(size.width * 0.88, size.height * 0.3),
       size.height * 0.44,
-      Paint()..color = AppColors.sand.withValues(alpha: 0.13),
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.5, size.height * 0.65),
-      size.height * 0.56,
-      Paint()
-        ..color = AppColors.background.withValues(alpha: 0.08)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
+      Paint()..color = AppColors.sand.withValues(alpha: 0.12),
     );
 
     final pawPaint = Paint()..color = AppColors.background.withValues(alpha: 0.1);
@@ -287,7 +345,11 @@ class _ArtisticPainter extends CustomPainter {
         ..translate(size.width * fx, size.height * fy)
         ..rotate(turn);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(0, r * 0.25), width: r * 1.1, height: r * 0.9),
+        Rect.fromCenter(
+          center: Offset(0, r * 0.25),
+          width: r * 1.1,
+          height: r * 0.9,
+        ),
         pawPaint,
       );
       for (final (dx, dy) in [
@@ -301,11 +363,11 @@ class _ArtisticPainter extends CustomPainter {
       canvas.restore();
     }
 
-    paw(0.24, 0.22, 13, -0.3);
+    paw(0.24, 0.2, 12, -0.3);
     paw(0.76, 0.2, 12, 0.35);
-    paw(0.52, 0.14, 10, -0.1);
+    paw(0.52, 0.13, 10, -0.1);
   }
 
   @override
-  bool shouldRepaint(_ArtisticPainter old) => false;
+  bool shouldRepaint(_BackdropPainter old) => false;
 }
