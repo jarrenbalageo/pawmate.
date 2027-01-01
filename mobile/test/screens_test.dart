@@ -108,6 +108,7 @@ final _screens = [
   ..._loading,
   AppRoutes.profile,
   AppRoutes.editProfile,
+  AppRoutes.settings,
   AppRoutes.blocked,
   AppRoutes.newPet,
   for (final s in PetStep.values) AppRoutes.editPet('p1', step: s.name),

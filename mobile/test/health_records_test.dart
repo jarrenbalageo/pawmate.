@@ -136,6 +136,7 @@ void main() {
       ),
     );
     await tapOn(tester, find.text('Profile'));
+    await tapOn(tester, find.byTooltip('Settings'));
     await tapOn(tester, find.text('Health records consent'));
     await tapOn(tester, find.text('Withdraw'));
     expect(auth.user!.healthConsentGranted, isFalse);

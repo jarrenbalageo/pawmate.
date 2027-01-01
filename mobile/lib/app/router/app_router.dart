@@ -29,6 +29,7 @@ import '../../features/onboarding/presentation/pages/welcome_page.dart';
 import '../../features/owner_profile/presentation/owner_profile_cubit.dart';
 import '../../features/owner_profile/presentation/owner_profile_form_page.dart';
 import '../../features/owner_profile/presentation/profile_page.dart';
+import '../../features/owner_profile/presentation/settings_page.dart';
 import '../../features/pets/pets_dependencies.dart';
 import '../../features/pets/presentation/bloc/pet_editor_cubit.dart';
 import '../../features/pets/presentation/pages/health_record_page.dart';
@@ -52,6 +53,7 @@ String? guardRoute(SessionState session, String path) {
       _within(path, AppRoutes.matchDetails) ||
       _within(path, AppRoutes.chats) ||
       path == AppRoutes.editProfile ||
+      path == AppRoutes.settings ||
       path == AppRoutes.blocked;
   final isPolicy = _within(path, AppRoutes.policies);
   final isGuest = _within(path, AppRoutes.welcome);
@@ -202,6 +204,10 @@ GoRouter buildRouter({
             builder: (u) => OwnerProfileFormPage(initial: u.profile),
           ),
         ),
+      ),
+      _route(
+        AppRoutes.settings,
+        (_) => _SignedInBuilder(builder: (u) => SettingsPage(user: u)),
       ),
       _route(
         '${AppRoutes.candidates}/:id',

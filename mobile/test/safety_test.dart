@@ -53,6 +53,7 @@ void main() {
     expect(find.text('Luna'), findsNothing);
 
     await tapOn(tester, find.text('Profile'));
+    await tapOn(tester, find.byTooltip('Settings'));
     safety.nextFailure = const NetworkFailure();
     await tapOn(tester, find.text('Blocked accounts'));
     await tapOn(tester, find.text('Try again'));
@@ -90,6 +91,7 @@ void main() {
   testWidgets('export data and delete the account', (tester) async {
     await pumpApp(tester, repo: auth, safety: safety);
     await tapOn(tester, find.text('Profile'));
+    await tapOn(tester, find.byTooltip('Settings'));
     await tapOn(tester, find.text('Export my data'));
     await confirm(tester, 'Send');
     expect(auth.exports, 1);
