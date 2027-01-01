@@ -57,27 +57,28 @@ class WelcomePage extends StatelessWidget {
   List<Widget> _intro() => [
     ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-      child: const Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: BrandLogo(),
+      child: const Center(child: BrandLogo()),
+    ),
+    const SizedBox(height: AppSpacing.smd),
+    Expanded(
+      child: FadeSlideIn(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 220),
+          child: const WelcomeIllustration(),
+        ),
       ),
     ),
     const SizedBox(height: AppSpacing.md),
-    const Expanded(
-      child: FadeSlideIn(
-        child: SizedBox(height: 180, child: WelcomeIllustration()),
-      ),
-    ),
-    const SizedBox(height: AppSpacing.lg),
     FadeSlideIn(
       offset: 24,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Semantics(
             header: true,
             child: Text(
               AppBrand.tagline,
+              textAlign: TextAlign.center,
               style: AppTypography.display.copyWith(
                 color: AppColors.primaryDark,
               ),
@@ -85,10 +86,25 @@ class WelcomePage extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Discover potential breeding partners, playmates, and companions '
-            'for your pet, with clear health and profile information to '
-            'guide each decision.',
+            'Thoughtful matches for breeding, playdates, and companionship.',
+            textAlign: TextAlign.center,
             style: AppTypography.muted,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const ExcludeSemantics(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.sm,
+              children: [
+                Icon(Icons.pets_rounded, size: 12, color: AppColors.sand),
+                Icon(
+                  Icons.pets_rounded,
+                  size: 16,
+                  color: AppColors.primaryDark,
+                ),
+                Icon(Icons.pets_rounded, size: 12, color: AppColors.sand),
+              ],
+            ),
           ),
         ],
       ),
@@ -96,12 +112,13 @@ class WelcomePage extends StatelessWidget {
   ];
 
   Widget _actions(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.lg),
+    padding: const EdgeInsets.only(top: AppSpacing.md),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppButton(
           label: 'Get started',
+          icon: Icons.pets_rounded,
           onPressed: () => context.go(AppRoutes.register),
         ),
         const SizedBox(height: AppSpacing.sm),
